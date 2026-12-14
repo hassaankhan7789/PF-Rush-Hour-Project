@@ -17,13 +17,54 @@
 #include <cmath>     // for cos, sin, sqrt, etc.
 
 using namespace std;
+// ==================================================
+// Student 2: Muhammad Hassaan
+// Student ID: 260201040
+// Task: Game Constants and Global Variables
+// ==================================================
+// Game Constants
+const int MAX_CARS = 12;
+const int GAME_SECONDS = 120;
+const int WIN_SCORE = 100;
+const int END_ON_WIN = 0;
+
+// Taxi Types
+const int VEHICLE_RED_TAXI = 0;
+const int VEHICLE_YELLOW_TAXI = 1;
+
+// Game Variables
+int taxiColor;
+int timeLeft;
+string playerName;
+
+// Leaderboard Variables
+string names[5];
+int scores[5];
+int entryCount;
+
+// Game Flow
+int gameState = 0;
+int startTime;
+int gameId;
+int hitUntil;
+string msg;
+int msgUntil;
+
+// Integrated by Hassaan - Student 2
+// Based on the reference code
+// Returns the selected taxi name
+string vehicleName(int v) {
+    if (v == VEHICLE_RED_TAXI) {
+        return "Red Taxi";
+    }
+    return "Yellow Taxi";
+}
 
 
-// ============================================================
-//  GLOBAL VARIABLES
+//  GLOBAL VARIABLES 
 //  Variables declared here are accessible from every function.
 //  Think of them as the "memory" of your game.
-// ============================================================
+
 
 // Position of the player's car (x = horizontal, y = vertical).
 // (0, 0) is the bottom-left corner of the window.
@@ -90,6 +131,24 @@ void moveDemoCar() {
     }
 }
 
+// Integrated by Muhammad Hassaan - 260201040
+// Main Menu - adapted from reference code
+
+void drawMenu() {
+    DrawString(365, 574, "R U S H   H O U R", colors[YELLOW]);
+
+    DrawString(405, 538, "CITY PICKUP & DROP CHALLENGE",
+               colors[WHITE]);
+
+    DrawString(355, 431, "1. Start Game", colors[WHITE]);
+
+    DrawString(355, 377, "2. View Leaderboard", colors[WHITE]);
+
+    DrawString(355, 323, "3. Exit", colors[WHITE]);
+
+    DrawString(295, 235, "Press 1, 2 or 3 to select",
+               colors[YELLOW]);
+}
 
 // ============================================================
 //  GameDisplay
@@ -109,7 +168,13 @@ void GameDisplay() {
     // Currently set to solid black.
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
-
+// Added by Muhammad Hassaan - 260201040
+// Display the main menu
+if (gameState == 0) {
+    drawMenu();
+    glutSwapBuffers();
+    return;
+}
     // --- Draw game objects ---
 
     // A red square near the bottom center (x=400, y=20, size=40)
@@ -188,6 +253,23 @@ void NonPrintableKeys(int key, int x, int y) {
 //  x, y -> mouse position when the key was pressed (pixels)
 // ============================================================
 void PrintableKeys(unsigned char key, int x, int y) {
+    // Added by Muhammad Hassaan - 260201040
+    // Main menu keyboard controls
+    if (gameState == 0) {
+        if (key == '1') {
+            playerName = "";
+            gameState = 3;
+        }
+        else if (key == '2') {
+            cout << "Leaderboard coming soon!" << endl;
+        }
+        else if (key == '3' || key == 27) {
+            exit(0);
+        }
+
+        glutPostRedisplay();
+        return;
+    }
 
     // Press Escape (ASCII 27) to close the game
     if (key == 27) {
