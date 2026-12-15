@@ -20,7 +20,7 @@ using namespace std;
 // ==================================================
 // Student 2: Muhammad Hassaan
 // Student ID: 260201040
-// Task: Game Constants and Global Variables
+// Added Game Constants and Global Variables
 // ==================================================
 // Game Constants
 const int MAX_CARS = 12;
@@ -50,8 +50,7 @@ int hitUntil;
 string msg;
 int msgUntil;
 
-// Integrated by Hassaan - Student 2
-// Based on the reference code
+// Integrated by Hassaan - 260201040
 // Returns the selected taxi name
 string vehicleName(int v) {
     if (v == VEHICLE_RED_TAXI) {
@@ -132,7 +131,7 @@ void moveDemoCar() {
 }
 
 // Integrated by Muhammad Hassaan - 260201040
-// Main Menu - adapted from reference code
+// Main Menu added
 
 void drawMenu() {
     DrawString(365, 574, "R U S H   H O U R", colors[YELLOW]);
@@ -149,6 +148,53 @@ void drawMenu() {
     DrawString(295, 235, "Press 1, 2 or 3 to select",
                colors[YELLOW]);
 }
+// Added by Muhammad Hassaan - 260201040
+// Taxi selection screen
+
+void drawTaxiScreen() {
+    DrawString(355, 580, "SELECT YOUR VEHICLE",
+               colors[YELLOW]);
+
+    DrawString(335, 550, "Choose your taxi",
+               colors[WHITE]);
+
+    DrawRoundRect(220, 405, 100, 55, colors[RED], 10);
+    DrawString(380, 430, "1. Red Taxi", colors[WHITE]);
+
+    DrawRoundRect(220, 305, 100, 55, colors[YELLOW], 10);
+    DrawString(380, 330, "2. Yellow Taxi", colors[WHITE]);
+
+    DrawString(380, 230, "3. Random Taxi", colors[WHITE]);
+
+    DrawString(335, 130, "Press ESC to go back",
+               colors[YELLOW]);
+}
+
+// Added by Muhammad Hassaan - 260201040
+// Player name screen 
+
+void drawNameScreen() {
+    DrawString(355, 580, "ENTER PLAYER NAME",
+               colors[YELLOW]);
+
+    DrawString(300, 510, "Selected Taxi: " + vehicleName(taxiColor),
+               colors[WHITE]);
+
+    DrawString(300, 430, "Enter your name:",
+               colors[WHITE]);
+
+    DrawRoundRect(290, 340, 440, 60, colors[WHITE], 10);
+
+    DrawString(310, 360, playerName + "_",
+               colors[BLACK]);
+
+    DrawString(300, 260, "Press ENTER to start",
+               colors[YELLOW]);
+
+    DrawString(300, 210, "Press ESC to go back",
+               colors[WHITE]);
+}
+
 
 // ============================================================
 //  GameDisplay
@@ -175,6 +221,20 @@ if (gameState == 0) {
     glutSwapBuffers();
     return;
 }
+    // Added by Muhammad Hassaan - 260201040
+    // Displayed the taxi selection screen
+    if (gameState == 2) {
+        drawTaxiScreen();
+        glutSwapBuffers();
+        return;
+    }
+    // Added by Muhammad Hassaan - 260201040
+    // Display the player name screen
+    if (gameState == 1) {
+        drawNameScreen();
+        glutSwapBuffers();
+        return;
+    }
     // --- Draw game objects ---
 
     // A red square near the bottom center (x=400, y=20, size=40)
@@ -258,7 +318,7 @@ void PrintableKeys(unsigned char key, int x, int y) {
     if (gameState == 0) {
         if (key == '1') {
             playerName = "";
-            gameState = 3;
+            gameState = 2;
         }
         else if (key == '2') {
             cout << "Leaderboard coming soon!" << endl;
@@ -270,6 +330,55 @@ void PrintableKeys(unsigned char key, int x, int y) {
         glutPostRedisplay();
         return;
     }
+    // Added by Muhammad Hassaan - 260201040
+    // Taxi selection keyboard controls
+
+    if (gameState == 2) {
+        if (key == '1') {
+            taxiColor = VEHICLE_RED_TAXI;
+            gameState = 1;
+        }
+        else if (key == '2') {
+            taxiColor = VEHICLE_YELLOW_TAXI;
+            gameState = 1;
+        }
+        else if (key == '3') {
+            taxiColor = rand() % 2;
+            gameState = 1;
+        }
+        else if (key == 27) {
+            gameState = 0;
+        }
+
+        glutPostRedisplay();
+        return;
+    }
+    // Added by Muhammad Hassaan - 260201040
+    // Player name input 
+    if (gameState == 1) {
+        if (key == 27) {
+            gameState = 2;
+        }
+        else if (key == 13) {
+            if (playerName.length() > 0) {
+                gameState = 3;
+            }
+        }
+        else if (key == 8 || key == 127) {
+            if (!playerName.empty()) {
+                playerName.pop_back();
+            }
+        }
+        else if (key >= 32 && key <= 126) {
+            if (playerName.length() < 20) {
+                playerName += key;
+            }
+        }
+
+        glutPostRedisplay();
+        return;
+    }
+
 
     // Press Escape (ASCII 27) to close the game
     if (key == 27) {
