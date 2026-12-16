@@ -49,8 +49,76 @@ int gameId;
 int hitUntil;
 string msg;
 int msgUntil;
+// Added by Muhammad Hassaan - 260201040
+// Traffic car variables
+int npcX[MAX_CARS], npcY[MAX_CARS];
+int carDir[MAX_CARS], carColor[MAX_CARS];
+int carCool[MAX_CARS];
+int carCount, carSpeedMs;
+// Added by Muhammad Hassaan - 260201040
+// Checks whether a traffic car occupies a position
+int carAt(int x, int y, int skip) {
+    for (int i = 0; i < carCount; i++) {
+        if (i != skip && npcX[i] == x && npcY[i] == y) {
+            return i;
+        }
+    }
+    return -1;
+}
+// Added by Muhammad Hassaan - 260201040
+// Generated traffic cars
+void spawnCar() {
+    if (carCount >= MAX_CARS) return;
 
-// Integrated by Hassaan - 260201040
+    for (int t = 0; t < 2000; t++) {
+        int x = rand() % 20;
+        int y = rand() % 20;
+
+        if (x + y < 4) continue;
+        if (carAt(x, y, -1) >= 0) continue;
+
+        npcX[carCount] = x;
+        npcY[carCount] = y;
+        carDir[carCount] = rand() % 4;
+        carColor[carCount] = rand() % 4;
+        carCool[carCount] = 0;
+
+        carCount++;
+        return;
+    }
+}
+// Added by Muhammad Hassaan - 260201040
+// Initializes traffic cars at the beginning of the game
+void initTraffic() {
+    carCount = 0;
+    carSpeedMs = 460;
+
+    for (int i = 0; i < 4; i++) {
+        spawnCar();
+    }
+}
+// Added by Muhammad Hassaan - 260201040
+// Displayed traffic cars on the screen
+void drawTraffic() {
+    float trafficColors[4][3] = {
+        {0.2f, 0.4f, 0.9f},
+        {0.2f, 0.7f, 0.2f},
+        {0.6f, 0.2f, 0.7f},
+        {0.1f, 0.8f, 0.8f}
+    };
+
+    for (int i = 0; i < carCount; i++) {
+        int px = 190 + npcX[i] * 30;
+        int py = (19 - npcY[i]) * 30;
+
+        DrawRoundRect(px + 2, py + 5, 26, 20,
+                      trafficColors[carColor[i]], 4);
+
+        DrawRoundRect(px + 8, py + 12, 14, 8,
+                      colors[WHITE], 2);
+    }
+}
+// Added by Hassaan - 260201040
 // Returns the selected taxi name
 string vehicleName(int v) {
     if (v == VEHICLE_RED_TAXI) {
@@ -267,6 +335,8 @@ if (gameState == 0) {
     DrawRoundRect(200, 100, 100,  50, colors[LIME_GREEN],        40);
     DrawRoundRect(350, 100, 100,  50, colors[LIME_GREEN],        20);
 
+    // Display traffic cars
+    drawTraffic();
     // Draw the player's car
     drawCar();
 
@@ -359,11 +429,13 @@ void PrintableKeys(unsigned char key, int x, int y) {
         if (key == 27) {
             gameState = 2;
         }
-        else if (key == 13) {
-            if (playerName.length() > 0) {
-                gameState = 3;
-            }
-        }
+      else if (key == 13) {
+    if (playerName.length() > 0) {
+        // Initialize traffic cars
+        initTraffic();
+        gameState = 3;
+    }
+}
         else if (key == 8 || key == 127) {
             if (!playerName.empty()) {
                 playerName.pop_back();
