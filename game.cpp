@@ -17,13 +17,121 @@
 #include <cmath>     // for cos, sin, sqrt, etc.
 
 using namespace std;
+// ==================================================
+// Student 2: Muhammad Hassaan
+// Student ID: 260201040
+// Added Game Constants and Global Variables
+// ==================================================
+// Game Constants
+const int MAX_CARS = 12;
+const int GAME_SECONDS = 120;
+const int WIN_SCORE = 100;
+const int END_ON_WIN = 0;
+
+// Taxi Types
+const int VEHICLE_RED_TAXI = 0;
+const int VEHICLE_YELLOW_TAXI = 1;
+
+// Game Variables
+int taxiColor;
+int timeLeft;
+string playerName;
+
+// Leaderboard Variables
+string names[5];
+int scores[5];
+int entryCount;
+
+// Game Flow
+int gameState = 0;
+int startTime;
+int gameId;
+int hitUntil;
+string msg;
+int msgUntil;
+// Added by Muhammad Hassaan - 260201040
+// Traffic car variables
+int npcX[MAX_CARS], npcY[MAX_CARS];
+int carDir[MAX_CARS], carColor[MAX_CARS];
+int carCool[MAX_CARS];
+int carCount, carSpeedMs;
+// Added by Muhammad Hassaan - 260201040
+// Checks whether a traffic car occupies a position
+int carAt(int x, int y, int skip) {
+    for (int i = 0; i < carCount; i++) {
+        if (i != skip && npcX[i] == x && npcY[i] == y) {
+            return i;
+        }
+    }
+    return -1;
+}
+// Added by Muhammad Hassaan - 260201040
+// Generated traffic cars
+void spawnCar() {
+    if (carCount >= MAX_CARS) return;
+
+    for (int t = 0; t < 2000; t++) {
+        int x = rand() % 20;
+        int y = rand() % 20;
+
+        if (x + y < 4) continue;
+        if (carAt(x, y, -1) >= 0) continue;
+
+        npcX[carCount] = x;
+        npcY[carCount] = y;
+        carDir[carCount] = rand() % 4;
+        carColor[carCount] = rand() % 4;
+        carCool[carCount] = 0;
+
+        carCount++;
+        return;
+    }
+}
+// Added by Muhammad Hassaan - 260201040
+// Initializes traffic cars at the beginning of the game
+void initTraffic() {
+    carCount = 0;
+    carSpeedMs = 460;
+
+    for (int i = 0; i < 4; i++) {
+        spawnCar();
+    }
+}
+// Added by Muhammad Hassaan - 260201040
+// Displayed traffic cars on the screen
+void drawTraffic() {
+    float trafficColors[4][3] = {
+        {0.2f, 0.4f, 0.9f},
+        {0.2f, 0.7f, 0.2f},
+        {0.6f, 0.2f, 0.7f},
+        {0.1f, 0.8f, 0.8f}
+    };
+
+    for (int i = 0; i < carCount; i++) {
+        int px = 190 + npcX[i] * 30;
+        int py = (19 - npcY[i]) * 30;
+
+        DrawRoundRect(px + 2, py + 5, 26, 20,
+                      trafficColors[carColor[i]], 4);
+
+        DrawRoundRect(px + 8, py + 12, 14, 8,
+                      colors[WHITE], 2);
+    }
+}
+// Added by Hassaan - 260201040
+// Returns the selected taxi name
+string vehicleName(int v) {
+    if (v == VEHICLE_RED_TAXI) {
+        return "Red Taxi";
+    }
+    return "Yellow Taxi";
+}
 
 
-// ============================================================
-//  GLOBAL VARIABLES
+//  GLOBAL VARIABLES 
 //  Variables declared here are accessible from every function.
 //  Think of them as the "memory" of your game.
-// ============================================================
+
 
 // Position of the player's car (x = horizontal, y = vertical).
 // (0, 0) is the bottom-left corner of the window.
@@ -90,6 +198,71 @@ void moveDemoCar() {
     }
 }
 
+// Integrated by Muhammad Hassaan - 260201040
+// Main Menu added
+
+void drawMenu() {
+    DrawString(365, 574, "R U S H   H O U R", colors[YELLOW]);
+
+    DrawString(405, 538, "CITY PICKUP & DROP CHALLENGE",
+               colors[WHITE]);
+
+    DrawString(355, 431, "1. Start Game", colors[WHITE]);
+
+    DrawString(355, 377, "2. View Leaderboard", colors[WHITE]);
+
+    DrawString(355, 323, "3. Exit", colors[WHITE]);
+
+    DrawString(295, 235, "Press 1, 2 or 3 to select",
+               colors[YELLOW]);
+}
+// Added by Muhammad Hassaan - 260201040
+// Taxi selection screen
+
+void drawTaxiScreen() {
+    DrawString(355, 580, "SELECT YOUR VEHICLE",
+               colors[YELLOW]);
+
+    DrawString(335, 550, "Choose your taxi",
+               colors[WHITE]);
+
+    DrawRoundRect(220, 405, 100, 55, colors[RED], 10);
+    DrawString(380, 430, "1. Red Taxi", colors[WHITE]);
+
+    DrawRoundRect(220, 305, 100, 55, colors[YELLOW], 10);
+    DrawString(380, 330, "2. Yellow Taxi", colors[WHITE]);
+
+    DrawString(380, 230, "3. Random Taxi", colors[WHITE]);
+
+    DrawString(335, 130, "Press ESC to go back",
+               colors[YELLOW]);
+}
+
+// Added by Muhammad Hassaan - 260201040
+// Player name screen 
+
+void drawNameScreen() {
+    DrawString(355, 580, "ENTER PLAYER NAME",
+               colors[YELLOW]);
+
+    DrawString(300, 510, "Selected Taxi: " + vehicleName(taxiColor),
+               colors[WHITE]);
+
+    DrawString(300, 430, "Enter your name:",
+               colors[WHITE]);
+
+    DrawRoundRect(290, 340, 440, 60, colors[WHITE], 10);
+
+    DrawString(310, 360, playerName + "_",
+               colors[BLACK]);
+
+    DrawString(300, 260, "Press ENTER to start",
+               colors[YELLOW]);
+
+    DrawString(300, 210, "Press ESC to go back",
+               colors[WHITE]);
+}
+
 
 // ============================================================
 //  GameDisplay
@@ -109,7 +282,27 @@ void GameDisplay() {
     // Currently set to solid black.
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
-
+// Added by Muhammad Hassaan - 260201040
+// Display the main menu
+if (gameState == 0) {
+    drawMenu();
+    glutSwapBuffers();
+    return;
+}
+    // Added by Muhammad Hassaan - 260201040
+    // Displayed the taxi selection screen
+    if (gameState == 2) {
+        drawTaxiScreen();
+        glutSwapBuffers();
+        return;
+    }
+    // Added by Muhammad Hassaan - 260201040
+    // Display the player name screen
+    if (gameState == 1) {
+        drawNameScreen();
+        glutSwapBuffers();
+        return;
+    }
     // --- Draw game objects ---
 
     // A red square near the bottom center (x=400, y=20, size=40)
@@ -142,6 +335,8 @@ void GameDisplay() {
     DrawRoundRect(200, 100, 100,  50, colors[LIME_GREEN],        40);
     DrawRoundRect(350, 100, 100,  50, colors[LIME_GREEN],        20);
 
+    // Display traffic cars
+    drawTraffic();
     // Draw the player's car
     drawCar();
 
@@ -188,6 +383,74 @@ void NonPrintableKeys(int key, int x, int y) {
 //  x, y -> mouse position when the key was pressed (pixels)
 // ============================================================
 void PrintableKeys(unsigned char key, int x, int y) {
+    // Added by Muhammad Hassaan - 260201040
+    // Main menu keyboard controls
+    if (gameState == 0) {
+        if (key == '1') {
+            playerName = "";
+            gameState = 2;
+        }
+        else if (key == '2') {
+            cout << "Leaderboard coming soon!" << endl;
+        }
+        else if (key == '3' || key == 27) {
+            exit(0);
+        }
+
+        glutPostRedisplay();
+        return;
+    }
+    // Added by Muhammad Hassaan - 260201040
+    // Taxi selection keyboard controls
+
+    if (gameState == 2) {
+        if (key == '1') {
+            taxiColor = VEHICLE_RED_TAXI;
+            gameState = 1;
+        }
+        else if (key == '2') {
+            taxiColor = VEHICLE_YELLOW_TAXI;
+            gameState = 1;
+        }
+        else if (key == '3') {
+            taxiColor = rand() % 2;
+            gameState = 1;
+        }
+        else if (key == 27) {
+            gameState = 0;
+        }
+
+        glutPostRedisplay();
+        return;
+    }
+    // Added by Muhammad Hassaan - 260201040
+    // Player name input 
+    if (gameState == 1) {
+        if (key == 27) {
+            gameState = 2;
+        }
+      else if (key == 13) {
+    if (playerName.length() > 0) {
+        // Initialize traffic cars
+        initTraffic();
+        gameState = 3;
+    }
+}
+        else if (key == 8 || key == 127) {
+            if (!playerName.empty()) {
+                playerName.pop_back();
+            }
+        }
+        else if (key >= 32 && key <= 126) {
+            if (playerName.length() < 20) {
+                playerName += key;
+            }
+        }
+
+        glutPostRedisplay();
+        return;
+    }
+
 
     // Press Escape (ASCII 27) to close the game
     if (key == 27) {
