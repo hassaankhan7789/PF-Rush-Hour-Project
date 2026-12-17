@@ -480,18 +480,47 @@ void PrintableKeys(unsigned char key, int x, int y) {
 //
 //  Do NOT remove the glutTimerFunc call at the bottom –
 //  it schedules the next Timer call.
-// ============================================================
+void moveTraffic();
+bool trafficCollision();
+
+// Muhammad Hassaan - 260201040
+// Traffic movement and collision penalties
 void Timer(int unused) {
 
-    // Move the demo car back and forth automatically
-    moveDemoCar();
+    static int lastTrafficUpdate = 0;
+    static bool wasColliding = false;
 
-    // Schedule the next Timer call (100 ms = 0.1 seconds from now)
+    int now = glutGet(GLUT_ELAPSED_TIME);
+
+    if (gameState == 3) {
+
+        if (now - lastTrafficUpdate >= carSpeedMs) {
+            moveTraffic();
+            lastTrafficUpdate = now;
+        }
+
+        bool collision = trafficCollision();
+
+        if (collision && !wasColliding) {
+
+            if (taxiColor == VEHICLE_RED_TAXI) {
+                score -= 3;
+            }
+            else {
+                score -= 2;
+            }
+        }
+
+        wasColliding = collision;
+    }
+    else {
+        lastTrafficUpdate = now;
+        wasColliding = false;
+    }
+
     glutTimerFunc(100, Timer, 0);
-
-    glutPostRedisplay();    // redraw the screen after each timer tick
+    glutPostRedisplay();
 }
-
 
 // ============================================================
 //  MouseMoved
@@ -598,23 +627,16 @@ const int BOARD_Y0 = 0;
 const int WIN_W = BOARD_PX + SIDE_W * 2;
 const int WIN_H = BOARD_PX + HUD_H;
 
-const int MAX_CARS = 12;
 const int MAX_PASS = 5;
 const int NUM_OBS = 8;
-const int GAME_SECONDS = 120;
-const int WIN_SCORE = 100;
-const int END_ON_WIN = 0;
-
-const int VEHICLE_RED_TAXI = 0;
-const int VEHICLE_YELLOW_TAXI = 1;
 
 const int DX[4] = {0, 0, -1, 1};
 const int DY[4] = {-1, 1, 0, 0};
 
 int** board;
 int patternCounter;
-int taxiX, taxiY, taxiColor;
-int score, timeLeft, lastMove, autoMode, holdDX, holdDY;
+int taxiX, taxiY;
+int lastMove, autoMode, holdDX, holdDY;
 int passX[MAX_PASS], passY[MAX_PASS], passActive[MAX_PASS];
 int carrying, destX, destY, pickX, pickY, dropCount;
 int obsX[NUM_OBS], obsY[NUM_OBS], obsType[NUM_OBS];
@@ -759,4 +781,58 @@ void generateBoard() {
 
     makeAllReachable();
     balanceBuildings();
+}
+// Muhammad Hassaan - 260201040
+// Moves traffic cars and prevents overlapping
+void moveTraffic() {
+
+    for (int i = 0; i < carCount; i++) {
+
+        for (int t = 0; t < 4; t++) {
+
+            int dir = (carDir[i] + t) % 4;
+
+            int nx = npcX[i] + DX[dir];
+            int ny = npcY[i] + DY[dir];
+
+            // Check board boundaries
+            if (!isInside(nx, ny))
+                continue;
+
+            // Avoid buildings when the board is initialized
+            if (board != NULL && board[ny][nx] == 1)
+                continue;
+
+            // Avoid other traffic cars
+            if (carAt(nx, ny, i) >= 0)
+                continue;
+
+            npcX[i] = nx;
+            npcY[i] = ny;
+            carDir[i] = dir;
+
+            break;
+        }
+    }
+}
+
+// Muhammad Hassaan - 260201040
+// Detects collisions between the player and traffic cars
+bool trafficCollision() {
+
+    for (int i = 0; i < carCount; i++) {
+
+        int px = 190 + npcX[i] * 30 + 2;
+        int py = (19 - npcY[i]) * 30 + 5;
+
+        if (carX < px + 26 &&
+            carX + 20 > px &&
+            carY < py + 20 &&
+            carY + 20 > py) {
+
+            return true;
+        }
+    }
+
+    return false;
 }
