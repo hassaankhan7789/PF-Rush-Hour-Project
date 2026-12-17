@@ -640,3 +640,123 @@ void freeBoard() {
 void cleanup() {
     freeBoard();
 }
+// Added by : Muhammad Ayan Bajwa
+// I added Road and building layout generation + reachability balance
+int countBuildings() {
+    int c = 0;
+    for (int y = 0; y < GRID; y++)
+        for (int x = 0; x < GRID; x++)
+            if (board[y][x] == 1) c++;
+    return c;
+}
+
+void computeReachable(int vis[GRID][GRID]) {
+    for (int y = 0; y < GRID; y++)
+        for (int x = 0; x < GRID; x++)
+            vis[y][x] = 0;
+
+    if (board[0][0] != 0) return;
+
+    int stackX[GRID * GRID], stackY[GRID * GRID];
+    int top = 0;
+    stackX[top] = 0; stackY[top] = 0; top++;
+    vis[0][0] = 1;
+
+    while (top > 0) {
+        top--;
+        int cx = stackX[top], cy = stackY[top];
+        for (int d = 0; d < 4; d++) {
+            int nx = cx + DX[d], ny = cy + DY[d];
+            if (isInside(nx, ny) && board[ny][nx] == 0 && vis[ny][nx] == 0) {
+                vis[ny][nx] = 1;
+                stackX[top] = nx; stackY[top] = ny; top++;
+            }
+        }
+    }
+}
+
+void makeAllReachable() {
+    int vis[GRID][GRID];
+    computeReachable(vis);
+    for (int y = 0; y < GRID; y++)
+        for (int x = 0; x < GRID; x++)
+            if (board[y][x] == 0 && vis[y][x] == 0)
+                board[y][x] = 1;
+}
+
+void balanceBuildings() {
+    int target = GRID * GRID * 35 / 100;
+    int count = countBuildings();
+
+    int guard = 0;
+    while (count > target && guard < 8000) {
+        guard++;
+        int x = rand() % GRID;
+        int y = rand() % GRID;
+        if (board[y][x] != 1) continue;
+        board[y][x] = 0;
+        count--;
+    }
+
+    guard = 0;
+    while (count < target && guard < 8000) {
+        guard++;
+        int x = rand() % GRID;
+        int y = rand() % GRID;
+        if ((x == 0 && y == 0) || (x == 0 && y == 1) || (x == 1 && y == 0)) continue;
+        if (board[y][x] != 0) continue;
+
+        board[y][x] = 1;
+        int vis[GRID][GRID];
+        computeReachable(vis);
+
+        int disconnected = 0;
+        for (int ry = 0; ry < GRID; ry++) {
+            for (int rx = 0; rx < GRID; rx++) {
+                if (board[ry][rx] == 0 && vis[ry][rx] == 0) {
+                    disconnected = 1;
+                    break;
+                }
+            }
+            if (disconnected) break;
+        }
+
+        if (disconnected) board[y][x] = 0;
+        else count++;
+    }
+}
+
+void generateBoard() {
+    patternCounter = (patternCounter + 1) % 3;
+    int shiftX = rand() % 4;
+    int shiftY = rand() % 4;
+
+    for (int y = 0; y < GRID; y++) {
+        for (int x = 0; x < GRID; x++) {
+            int bx = (x + shiftX) % 4;
+            int by = (y + shiftY) % 4;
+            int isBlock = 0;
+
+            if (patternCounter == 0) {
+                isBlock = (bx < 2 && by < 2) ? 1 : 0;
+                if (((x + y) % 5 == 0) && rand() % 100 < 45) isBlock = 1 - isBlock;
+            } else if (patternCounter == 1) {
+                int cx = (x + (y / 3) * 2) % 4;
+                int cy = (y + (x / 3)) % 4;
+                isBlock = ((cx < 2 && cy == 1) || (cx == 2 && cy < 2)) ? 1 : 0;
+                if (rand() % 100 < 22) isBlock = 1 - isBlock;
+            } else {
+                isBlock = (((x % 3 != 1) && (y % 4 != 2)) && (rand() % 100 < 62)) ? 1 : 0;
+            }
+
+            board[y][x] = isBlock ? 1 : 0;
+        }
+    }
+
+    board[0][0] = 0;
+    board[0][1] = 0;
+    board[1][0] = 0;
+
+    makeAllReachable();
+    balanceBuildings();
+}
