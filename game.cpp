@@ -126,7 +126,30 @@ string vehicleName(int v) {
     }
     return "Yellow Taxi";
 }
+// Added by Muhammad Hassaan - 260201040
+// Number and time formatting functions for HUD
 
+// Converts an integer into a string for displaying the score
+string toStr(int n) {
+    if (n == 0) return "0";
+    string s = "";
+    int neg = 0;
+    if (n < 0) { neg = 1; n = -n; }
+    while (n > 0) {
+        s = string(1, (char)('0' + n % 10)) + s;
+        n = n / 10;
+    }
+    if (neg) s = "-" + s;
+    return s;
+}
+
+// Converts remaining seconds into minutes and seconds
+string formatTimeStr(int totalSec) {
+    if (totalSec < 0) totalSec = 0;
+    int sec = totalSec % 60;
+    return toStr(totalSec / 60) + ":" +
+           (sec < 10 ? "0" : "") + toStr(sec);
+}
 
 //  GLOBAL VARIABLES 
 //  Variables declared here are accessible from every function.
@@ -275,6 +298,89 @@ void drawNameScreen() {
 //
 //  To add new objects, call drawing functions from util.h here.
 // ============================================================
+// Added by Muhammad Hassaan - 260201040
+// Displays player information, score, taxi and remaining time
+
+void drawHUD() {
+    DrawRoundRect(190, 610, 600, 70,
+                  colors[DARK_OLIVE_GREEN], 10);
+
+    DrawString(205, 650, "Player: " + playerName,
+               colors[WHITE]);
+
+    DrawString(590, 650, "Score: " + toStr(score),
+               colors[YELLOW]);
+
+    DrawString(205, 620, "Taxi: " + vehicleName(taxiColor),
+               colors[WHITE]);
+
+    DrawString(590, 620, "Time: " + formatTimeStr(timeLeft),
+               colors[YELLOW]);
+}
+
+// Added by Muhammad Hassaan - 260201040
+// Displays game controls and scoring rules in the left menu
+
+void drawLeftMenu() {
+    DrawRoundRect(5, 10, 180, 590,
+                  colors[DARK_OLIVE_GREEN], 10);
+
+    DrawString(20, 565, "DISPATCH", colors[YELLOW]);
+
+    DrawString(20, 515, "CONTROLS", colors[YELLOW]);
+    DrawString(20, 480, "Arrows: Move", colors[WHITE]);
+    DrawString(20, 450, "Space: Pickup", colors[WHITE]);
+
+    DrawString(20, 390, "SCORING", colors[YELLOW]);
+    DrawString(20, 350, "Delivery: +10", colors[WHITE]);
+    DrawString(20, 320, "Overtake: +1", colors[WHITE]);
+    DrawString(20, 290, "Hit Person: -5", colors[WHITE]);
+
+    DrawString(20, 230, "RED TAXI", colors[RED]);
+    DrawString(20, 200, "Obstacle: -2", colors[WHITE]);
+    DrawString(20, 170, "Hit Car: -3", colors[WHITE]);
+
+    DrawString(20, 110, "YELLOW TAXI", colors[YELLOW]);
+    DrawString(20, 80, "Obstacle: -4", colors[WHITE]);
+    DrawString(20, 50, "Hit Car: -2", colors[WHITE]);
+}
+
+
+// Added by Muhammad Hassaan - 260201040
+// Displays taxi information and game status in the right menu
+
+void drawRightMenu() {
+    DrawRoundRect(795, 10, 180, 590,
+                  colors[DARK_OLIVE_GREEN], 10);
+
+    DrawString(810, 565, "DRIVER", colors[YELLOW]);
+
+    DrawString(810, 515, "Your TAXI", colors[WHITE]);
+
+    if (taxiColor == VEHICLE_RED_TAXI) {
+        DrawRoundRect(825, 440, 120, 50, colors[RED], 10);
+        DrawString(830, 410, "Red Taxi", colors[WHITE]);
+    }
+    else {
+        DrawRoundRect(825, 440, 120, 50, colors[YELLOW], 10);
+        DrawString(830, 410, "Yellow Taxi", colors[WHITE]);
+    }
+
+    DrawString(810, 350, "GAME STATUS", colors[YELLOW]);
+
+    DrawString(810, 310, "Score: " + toStr(score),
+               colors[WHITE]);
+
+    DrawString(810, 270, "Target: " + toStr(WIN_SCORE),
+               colors[WHITE]);
+
+    DrawString(810, 230, "Time left", colors[WHITE]);
+
+    DrawString(810, 195, formatTimeStr(timeLeft),
+               colors[YELLOW]);
+
+    DrawString(810, 100, "GOOD LUCK!", colors[YELLOW]);
+}
 void GameDisplay() {
 
     // --- Set background color (Red, Green, Blue, Alpha) ---
@@ -312,7 +418,9 @@ if (gameState == 0) {
     DrawSquare(250, 250, 20, colors[GREEN]);
 
     // Display the player's score in the top-left area
-    DrawString(50, 800, "Score = " + Num2Str(score), colors[MISTY_ROSE]);
+   // Added by Muhammad Hassaan - 260201040
+// Disabled old score display because the new HUD shows the score
+// DrawString(50, 800, "Score = " + Num2Str(score), colors[MISTY_ROSE]);
 
     // A triangle: three corner points, then a color
     DrawTriangle(300, 450,   // vertex 1 (x1, y1)
@@ -339,7 +447,13 @@ if (gameState == 0) {
     drawTraffic();
     // Draw the player's car
     drawCar();
-
+    // Added by Muhammad Hassaan - 260201040
+    // Displays HUD and both side menus during gameplay
+    if (gameState == 3) {
+        drawHUD();
+        drawLeftMenu();
+        drawRightMenu();
+    }
     // Show everything on screen (do not remove this line)
     glutSwapBuffers();
 }
@@ -431,8 +545,13 @@ void PrintableKeys(unsigned char key, int x, int y) {
         }
       else if (key == 13) {
     if (playerName.length() > 0) {
-        // Initialize traffic cars
+             // Initialize traffic cars
         initTraffic();
+
+        // Added by Muhammad Hassaan - 260201040
+        // Initializes the HUD timer when the game starts
+        timeLeft = GAME_SECONDS;
+
         gameState = 3;
     }
 }
@@ -480,18 +599,47 @@ void PrintableKeys(unsigned char key, int x, int y) {
 //
 //  Do NOT remove the glutTimerFunc call at the bottom –
 //  it schedules the next Timer call.
-// ============================================================
+void moveTraffic();
+bool trafficCollision();
+
+// Muhammad Hassaan - 260201040
+// Traffic movement and collision penalties
 void Timer(int unused) {
 
-    // Move the demo car back and forth automatically
-    moveDemoCar();
+    static int lastTrafficUpdate = 0;
+    static bool wasColliding = false;
 
-    // Schedule the next Timer call (100 ms = 0.1 seconds from now)
+    int now = glutGet(GLUT_ELAPSED_TIME);
+
+    if (gameState == 3) {
+
+        if (now - lastTrafficUpdate >= carSpeedMs) {
+            moveTraffic();
+            lastTrafficUpdate = now;
+        }
+
+        bool collision = trafficCollision();
+
+        if (collision && !wasColliding) {
+
+            if (taxiColor == VEHICLE_RED_TAXI) {
+                score -= 3;
+            }
+            else {
+                score -= 2;
+            }
+        }
+
+        wasColliding = collision;
+    }
+    else {
+        lastTrafficUpdate = now;
+        wasColliding = false;
+    }
+
     glutTimerFunc(100, Timer, 0);
-
-    glutPostRedisplay();    // redraw the screen after each timer tick
+    glutPostRedisplay();
 }
-
 
 // ============================================================
 //  MouseMoved
@@ -598,23 +746,16 @@ const int BOARD_Y0 = 0;
 const int WIN_W = BOARD_PX + SIDE_W * 2;
 const int WIN_H = BOARD_PX + HUD_H;
 
-const int MAX_CARS = 12;
 const int MAX_PASS = 5;
 const int NUM_OBS = 8;
-const int GAME_SECONDS = 120;
-const int WIN_SCORE = 100;
-const int END_ON_WIN = 0;
-
-const int VEHICLE_RED_TAXI = 0;
-const int VEHICLE_YELLOW_TAXI = 1;
 
 const int DX[4] = {0, 0, -1, 1};
 const int DY[4] = {-1, 1, 0, 0};
 
 int** board;
 int patternCounter;
-int taxiX, taxiY, taxiColor;
-int score, timeLeft, lastMove, autoMode, holdDX, holdDY;
+int taxiX, taxiY;
+int lastMove, autoMode, holdDX, holdDY;
 int passX[MAX_PASS], passY[MAX_PASS], passActive[MAX_PASS];
 int carrying, destX, destY, pickX, pickY, dropCount;
 int obsX[NUM_OBS], obsY[NUM_OBS], obsType[NUM_OBS];
