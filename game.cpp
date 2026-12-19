@@ -387,7 +387,23 @@ void GameDisplay() {
     // All values are between 0.0 (dark) and 1.0 (bright).
     // Currently set to solid black.
     glClearColor(0.0, 0.0, 0.0, 1.0);
-    glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
+    glClear(GL_COLOR_BUFFER_BIT);
+       // apply the background color
+       // Added by Muhammad Hassaan - 260201040
+// Displays the final game result
+if (gameState == 4 || gameState == 5) {
+    if (gameState == 4) {
+        DrawString(400, 500, "YOU WIN!", colors[GREEN]);
+    } else {
+        DrawString(400, 500, "GAME OVER!", colors[RED]);
+    }
+
+    DrawString(400, 450, "Final Score: " + to_string(score), colors[WHITE]);
+    DrawString(400, 400, "Press ESC to exit", colors[WHITE]);
+
+    glutSwapBuffers();
+    return;
+}
 // Added by Muhammad Hassaan - 260201040
 // Display the main menu
 if (gameState == 0) {
@@ -498,6 +514,14 @@ void NonPrintableKeys(int key, int x, int y) {
 // ============================================================
 void PrintableKeys(unsigned char key, int x, int y) {
     // Added by Muhammad Hassaan - 260201040
+// Handles keyboard input after the game ends
+if (gameState == 4 || gameState == 5) {
+    if (key == 27) {
+        exit(0);
+    }
+    return;
+}
+    // Added by Muhammad Hassaan - 260201040
     // Main menu keyboard controls
     if (gameState == 0) {
         if (key == '1') {
@@ -551,7 +575,9 @@ void PrintableKeys(unsigned char key, int x, int y) {
         // Added by Muhammad Hassaan - 260201040
         // Initializes the HUD timer when the game starts
         timeLeft = GAME_SECONDS;
-
+// Added by Muhammad Hassaan - 260201040
+// Records the starting time of gameplay
+startTime = glutGet(GLUT_ELAPSED_TIME);
         gameState = 3;
     }
 }
@@ -612,7 +638,22 @@ void Timer(int unused) {
     int now = glutGet(GLUT_ELAPSED_TIME);
 
     if (gameState == 3) {
+// Added by Muhammad Hassaan - 260201040
+// Calculates the remaining gameplay time
+int elapsedSeconds = (now - startTime) / 1000;
+timeLeft = GAME_SECONDS - elapsedSeconds;
 
+if (timeLeft < 0) {
+    timeLeft = 0;
+}
+// Added by Muhammad Hassaan - 260201040
+// Checks whether the game has ended
+if ((END_ON_WIN && score >= WIN_SCORE) || timeLeft <= 0) {
+    gameState = (score >= WIN_SCORE) ? 4 : 5;
+    glutTimerFunc(100, Timer, 0);
+glutPostRedisplay();
+return;
+}
         if (now - lastTrafficUpdate >= carSpeedMs) {
             moveTraffic();
             lastTrafficUpdate = now;
@@ -963,4 +1004,55 @@ void spawnObstacles() {
         int x, y;
         if (findFreeTile(x, y, 3)) { obsX[i] = x; obsY[i] = y; }
     }
+}
+
+// Restored original traffic functions - Muhammad Hassaan - 260201040
+void moveTraffic() {
+
+    for (int i = 0; i < carCount; i++) {
+
+        for (int t = 0; t < 4; t++) {
+
+            int dir = (carDir[i] + t) % 4;
+
+            int nx = npcX[i] + DX[dir];
+            int ny = npcY[i] + DY[dir];
+
+            // Check board boundaries
+            if (!isInside(nx, ny))
+                continue;
+
+            // Avoid buildings when the board is initialized
+            if (board != NULL && board[ny][nx] == 1)
+                continue;
+
+            // Avoid other traffic cars
+            if (carAt(nx, ny, i) >= 0)
+                continue;
+
+            npcX[i] = nx;
+            npcY[i] = ny;
+            carDir[i] = dir;
+
+            break;
+        }
+    }
+}
+bool trafficCollision() {
+
+    for (int i = 0; i < carCount; i++) {
+
+        int px = 190 + npcX[i] * 30 + 2;
+        int py = (19 - npcY[i]) * 30 + 5;
+
+        if (carX < px + 26 &&
+            carX + 20 > px &&
+            carY < py + 20 &&
+            carY + 20 > py) {
+
+            return true;
+        }
+    }
+
+    return false;
 }
