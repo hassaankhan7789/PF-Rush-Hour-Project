@@ -901,57 +901,66 @@ void generateBoard() {
     makeAllReachable();
     balanceBuildings();
 }
-// Muhammad Hassaan - 260201040
-// Moves traffic cars and prevents overlapping
-void moveTraffic() {
+// Added by : Muhammad Ayan Bajwa
+// I added Position helpers, tile queries, and random passenger/obstacle spawning
+float tilePX(int x) {
+    return (float)(BOARD_X0 + x * CELL);
+}
 
-    for (int i = 0; i < carCount; i++) {
+float tilePY(int y) {
+    return (float)(BOARD_Y0 + (GRID - 1 - y) * CELL);
+}
 
-        for (int t = 0; t < 4; t++) {
+int passengerAt(int x, int y) {
+    for (int i = 0; i < MAX_PASS; i++)
+        if (passActive[i] && passX[i] == x && passY[i] == y) return i;
+    return -1;
+}
 
-            int dir = (carDir[i] + t) % 4;
+int obstacleAt(int x, int y) {
+    for (int i = 0; i < NUM_OBS; i++)
+        if (obsX[i] == x && obsY[i] == y) return i;
+    return -1;
+}
 
-            int nx = npcX[i] + DX[dir];
-            int ny = npcY[i] + DY[dir];
+int isTileFree(int x, int y) {
+    if (!isInside(x, y)) return 0;
+    if (board[y][x] != 0) return 0;
+    if (x == taxiX && y == taxiY) return 0;
+    if (passengerAt(x, y) >= 0) return 0;
+    if (obstacleAt(x, y) >= 0) return 0;
+    if (carrying && x == destX && y == destY) return 0;
+    return 1;
+}
 
-            // Check board boundaries
-            if (!isInside(nx, ny))
-                continue;
+int findFreeTile(int &x, int &y, int minDist) {
+    for (int t = 0; t < 2000; t++) {
+        int rx = rand() % GRID, ry = rand() % GRID;
+        if (!isTileFree(rx, ry)) continue;
+        if (abs(rx - taxiX) + abs(ry - taxiY) < minDist) continue;
+        x = rx; y = ry;
+        return 1;
+    }
+    return 0;
+}
 
-            // Avoid buildings when the board is initialized
-            if (board != NULL && board[ny][nx] == 1)
-                continue;
-
-            // Avoid other traffic cars
-            if (carAt(nx, ny, i) >= 0)
-                continue;
-
-            npcX[i] = nx;
-            npcY[i] = ny;
-            carDir[i] = dir;
-
-            break;
+void spawnPassenger() {
+    for (int i = 0; i < MAX_PASS; i++) {
+        if (!passActive[i]) {
+            int x, y;
+            if (findFreeTile(x, y, 2)) {
+                passX[i] = x; passY[i] = y; passActive[i] = 1;
+            }
+            return;
         }
     }
 }
 
-// Muhammad Hassaan - 260201040
-// Detects collisions between the player and traffic cars
-bool trafficCollision() {
-
-    for (int i = 0; i < carCount; i++) {
-
-        int px = 190 + npcX[i] * 30 + 2;
-        int py = (19 - npcY[i]) * 30 + 5;
-
-        if (carX < px + 26 &&
-            carX + 20 > px &&
-            carY < py + 20 &&
-            carY + 20 > py) {
-
-            return true;
-        }
+void spawnObstacles() {
+    for (int i = 0; i < NUM_OBS; i++) {
+        obsX[i] = -1; obsY[i] = -1;
+        obsType[i] = rand() % 2;
+        int x, y;
+        if (findFreeTile(x, y, 3)) { obsX[i] = x; obsY[i] = y; }
     }
-
-    return false;
 }
