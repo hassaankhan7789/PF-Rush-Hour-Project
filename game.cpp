@@ -15,6 +15,9 @@
 #include <iostream>  // for cout / cin
 #include <string>    // for string
 #include <cmath>     // for cos, sin, sqrt, etc.
+// Added by Muhammad Hassaan - 260201040
+// Library for reading and writing high scores
+#include <fstream>
 
 using namespace std;
 // ==================================================
@@ -24,7 +27,7 @@ using namespace std;
 // ==================================================
 // Game Constants
 const int MAX_CARS = 12;
-const int GAME_SECONDS = 120;
+const int GAME_SECONDS = 180;
 const int WIN_SCORE = 100;
 const int END_ON_WIN = 0;
 
@@ -220,7 +223,62 @@ void moveDemoCar() {
         }
     }
 }
+// Added by Muhammad Hassaan - 260201040
+// Loading, saving and ranking high scores
 
+void loadHighScores() {
+    entryCount = 0;
+    ifstream file("highscores.txt");
+
+    if (!file) return;
+
+    while (entryCount < 5 &&
+           (file >> names[entryCount] >> scores[entryCount])) {
+        entryCount++;
+    }
+
+    file.close();
+}
+
+void saveHighScores() {
+    ofstream file("highscores.txt");
+
+    for (int i = 0; i < entryCount; i++) {
+        file << names[i] << " " << scores[i] << "\n";
+    }
+
+    file.close();
+}
+
+void updateLeaderboard() {
+    if (entryCount == 5 && score < scores[4]) return;
+
+    int pos = (entryCount < 5) ? entryCount : 4;
+
+    names[pos] = playerName;
+    scores[pos] = score;
+
+    for (int i = 0; i < names[pos].length(); i++) {
+        if (names[pos][i] == ' ')
+            names[pos][i] = '_';
+    }
+
+    if (entryCount < 5) entryCount++;
+
+    while (pos > 0 && scores[pos] > scores[pos - 1]) {
+        int ts = scores[pos];
+        scores[pos] = scores[pos - 1];
+        scores[pos - 1] = ts;
+
+        string tn = names[pos];
+        names[pos] = names[pos - 1];
+        names[pos - 1] = tn;
+
+        pos--;
+    }
+
+    saveHighScores();
+}
 // Integrated by Muhammad Hassaan - 260201040
 // Main Menu added
 
@@ -381,6 +439,35 @@ void drawRightMenu() {
 
     DrawString(810, 100, "GOOD LUCK!", colors[YELLOW]);
 }
+   // Added by Muhammad Hassaan - 260201040
+// Displays the top five players and their scores
+
+void drawLeaderboard() {
+    DrawString(370, 650, "LEADERBOARD", colors[YELLOW]);
+
+    DrawString(270, 570, "RANK", colors[WHITE]);
+    DrawString(420, 570, "PLAYER", colors[WHITE]);
+    DrawString(700, 570, "SCORE", colors[WHITE]);
+
+    for (int i = 0; i < 5; i++) {
+        int y = 510 - i * 70;
+
+        DrawString(280, y, toStr(i + 1), colors[YELLOW]);
+
+        if (i < entryCount) {
+            DrawString(420, y, names[i], colors[WHITE]);
+            DrawString(700, y, toStr(scores[i]), colors[WHITE]);
+        }
+        else {
+            DrawString(420, y, "---", colors[WHITE]);
+            DrawString(700, y, "---", colors[WHITE]);
+        }
+    }
+
+    DrawString(350, 100, "Press ESC to go back",
+               colors[YELLOW]);
+}
+
 void GameDisplay() {
 
     // --- Set background color (Red, Green, Blue, Alpha) ---
@@ -388,6 +475,13 @@ void GameDisplay() {
     // Currently set to solid black.
     glClearColor(0.0, 0.0, 0.0, 1.0);
     glClear(GL_COLOR_BUFFER_BIT);
+    // Added by Muhammad Hassaan - 260201040
+// Displays the leaderboard screen
+if (gameState == 6) {
+    drawLeaderboard();
+    glutSwapBuffers();
+    return;
+}
        // apply the background color
        // Added by Muhammad Hassaan - 260201040
 // Displays the final game result
@@ -514,6 +608,15 @@ void NonPrintableKeys(int key, int x, int y) {
 // ============================================================
 void PrintableKeys(unsigned char key, int x, int y) {
     // Added by Muhammad Hassaan - 260201040
+// Returns from the leaderboard to the main menu
+if (gameState == 6) {
+    if (key == 27) {
+        gameState = 0;
+    }
+    glutPostRedisplay();
+    return;
+}
+    // Added by Muhammad Hassaan - 260201040
 // Handles keyboard input after the game ends
 if (gameState == 4 || gameState == 5) {
     if (key == 27) {
@@ -529,7 +632,9 @@ if (gameState == 4 || gameState == 5) {
             gameState = 2;
         }
         else if (key == '2') {
-            cout << "Leaderboard coming soon!" << endl;
+           // Added by Muhammad Hassaan - 260201040
+// Opens the leaderboard screen
+            gameState = 6;
         }
         else if (key == '3' || key == 27) {
             exit(0);
@@ -650,6 +755,9 @@ if (timeLeft < 0) {
 // Checks whether the game has ended
 if ((END_ON_WIN && score >= WIN_SCORE) || timeLeft <= 0) {
     gameState = (score >= WIN_SCORE) ? 4 : 5;
+    // Added by Muhammad Hassaan - 260201040
+// Updates and saves the leaderboard after gameplay
+updateLeaderboard();
     glutTimerFunc(100, Timer, 0);
 glutPostRedisplay();
 return;
@@ -751,7 +859,11 @@ int main(int argc, char* argv[]) {
     int windowWidth  = 1020;
     int windowHeight = 840;
 
-    InitRandomizer();                              // seed the random number generator
+    InitRandomizer();         
+                     // seed the random number generator
+                     // Added by Muhammad Hassaan - 260201040
+// Loads saved high scores when the game opens
+loadHighScores();
 
     glutInit(&argc, argv);                         // initialize the graphics library
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA);  // use double-buffering for smooth animation
