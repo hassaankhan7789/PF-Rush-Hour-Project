@@ -15,6 +15,9 @@
 #include <iostream>  // for cout / cin
 #include <string>    // for string
 #include <cmath>     // for cos, sin, sqrt, etc.
+// Added by Muhammad Hassaan - 260201040
+// Library for reading and writing high scores
+#include <fstream>
 
 using namespace std;
 // ==================================================
@@ -24,7 +27,7 @@ using namespace std;
 // ==================================================
 // Game Constants
 const int MAX_CARS = 12;
-const int GAME_SECONDS = 120;
+const int GAME_SECONDS = 180;
 const int WIN_SCORE = 100;
 const int END_ON_WIN = 0;
 
@@ -220,7 +223,62 @@ void moveDemoCar() {
         }
     }
 }
+// Added by Muhammad Hassaan - 260201040
+// Loading, saving and ranking high scores
 
+void loadHighScores() {
+    entryCount = 0;
+    ifstream file("highscores.txt");
+
+    if (!file) return;
+
+    while (entryCount < 5 &&
+           (file >> names[entryCount] >> scores[entryCount])) {
+        entryCount++;
+    }
+
+    file.close();
+}
+
+void saveHighScores() {
+    ofstream file("highscores.txt");
+
+    for (int i = 0; i < entryCount; i++) {
+        file << names[i] << " " << scores[i] << "\n";
+    }
+
+    file.close();
+}
+
+void updateLeaderboard() {
+    if (entryCount == 5 && score < scores[4]) return;
+
+    int pos = (entryCount < 5) ? entryCount : 4;
+
+    names[pos] = playerName;
+    scores[pos] = score;
+
+    for (int i = 0; i < names[pos].length(); i++) {
+        if (names[pos][i] == ' ')
+            names[pos][i] = '_';
+    }
+
+    if (entryCount < 5) entryCount++;
+
+    while (pos > 0 && scores[pos] > scores[pos - 1]) {
+        int ts = scores[pos];
+        scores[pos] = scores[pos - 1];
+        scores[pos - 1] = ts;
+
+        string tn = names[pos];
+        names[pos] = names[pos - 1];
+        names[pos - 1] = tn;
+
+        pos--;
+    }
+
+    saveHighScores();
+}
 // Integrated by Muhammad Hassaan - 260201040
 // Main Menu added
 
@@ -314,8 +372,17 @@ void drawHUD() {
     DrawString(205, 620, "Taxi: " + vehicleName(taxiColor),
                colors[WHITE]);
 
+   // Added by Muhammad Hassaan - 260201040
+// Changed the timer color when time is running out
+
+if (timeLeft <= 20) {
+    DrawString(590, 620, "Time: " + formatTimeStr(timeLeft),
+               colors[RED]);
+}
+else {
     DrawString(590, 620, "Time: " + formatTimeStr(timeLeft),
                colors[YELLOW]);
+}
 }
 
 // Added by Muhammad Hassaan - 260201040
@@ -365,29 +432,92 @@ void drawRightMenu() {
         DrawRoundRect(825, 440, 120, 50, colors[YELLOW], 10);
         DrawString(830, 410, "Yellow Taxi", colors[WHITE]);
     }
+// Added by Muhammad Hassaan - 260201040
+// Displayed the target score and top five leaderboard entries
 
-    DrawString(810, 350, "GAME STATUS", colors[YELLOW]);
+DrawString(810, 350, "Target: " + toStr(WIN_SCORE),
+           colors[WHITE]);
 
-    DrawString(810, 310, "Score: " + toStr(score),
-               colors[WHITE]);
+DrawString(810, 300, "TOP SCORES", colors[YELLOW]);
 
-    DrawString(810, 270, "Target: " + toStr(WIN_SCORE),
-               colors[WHITE]);
+for (int i = 0; i < 5; i++) {
+    string row = toStr(i + 1) + ". ";
 
-    DrawString(810, 230, "Time left", colors[WHITE]);
+    if (i < entryCount) {
+        row += names[i].substr(0, 8) + " - " + toStr(scores[i]);
+    }
+    else {
+        row += "---";
+    }
 
-    DrawString(810, 195, formatTimeStr(timeLeft),
-               colors[YELLOW]);
-
-    DrawString(810, 100, "GOOD LUCK!", colors[YELLOW]);
+    DrawString(810, 260 - i * 35, row, colors[WHITE]);
 }
+}
+   // Added by Muhammad Hassaan - 260201040
+// Displays the top five players and their scores
+
+void drawLeaderboard() {
+    DrawString(370, 650, "LEADERBOARD", colors[YELLOW]);
+
+    DrawString(270, 570, "RANK", colors[WHITE]);
+    DrawString(420, 570, "PLAYER", colors[WHITE]);
+    DrawString(700, 570, "SCORE", colors[WHITE]);
+
+    for (int i = 0; i < 5; i++) {
+        int y = 510 - i * 70;
+
+        DrawString(280, y, toStr(i + 1), colors[YELLOW]);
+
+        if (i < entryCount) {
+            DrawString(420, y, names[i], colors[WHITE]);
+            DrawString(700, y, toStr(scores[i]), colors[WHITE]);
+        }
+        else {
+            DrawString(420, y, "---", colors[WHITE]);
+            DrawString(700, y, "---", colors[WHITE]);
+        }
+    }
+
+    DrawString(350, 100, "Press ESC to go back",
+               colors[YELLOW]);
+}
+
 void GameDisplay() {
 
     // --- Set background color (Red, Green, Blue, Alpha) ---
     // All values are between 0.0 (dark) and 1.0 (bright).
     // Currently set to solid black.
     glClearColor(0.0, 0.0, 0.0, 1.0);
-    glClear(GL_COLOR_BUFFER_BIT);   // apply the background color
+    glClear(GL_COLOR_BUFFER_BIT);
+    // Added by Muhammad Hassaan - 260201040
+// Displays the leaderboard screen
+if (gameState == 6) {
+    drawLeaderboard();
+    glutSwapBuffers();
+    return;
+}
+       // apply the background color
+       // Added by Muhammad Hassaan - 260201040
+// Displays the final game result
+if (gameState == 4 || gameState == 5) {
+    if (gameState == 4) {
+        DrawString(400, 500, "YOU WIN!", colors[GREEN]);
+    } else {
+        DrawString(400, 500, "GAME OVER!", colors[RED]);
+    }
+
+
+   // Added by Muhammad Hassaan - 260201040
+// Displays detailed results after the game ends
+
+DrawString(400, 450, "Player: " + playerName, colors[WHITE]);
+DrawString(400, 410, "Taxi: " + vehicleName(taxiColor), colors[WHITE]);
+DrawString(400, 370, "Final Score: " + toStr(score), colors[YELLOW]);
+DrawString(400, 310, "Press ESC to exit", colors[WHITE]);
+
+    glutSwapBuffers();
+    return;
+}
 // Added by Muhammad Hassaan - 260201040
 // Display the main menu
 if (gameState == 0) {
@@ -498,6 +628,23 @@ void NonPrintableKeys(int key, int x, int y) {
 // ============================================================
 void PrintableKeys(unsigned char key, int x, int y) {
     // Added by Muhammad Hassaan - 260201040
+// Returns from the leaderboard to the main menu
+if (gameState == 6) {
+    if (key == 27) {
+        gameState = 0;
+    }
+    glutPostRedisplay();
+    return;
+}
+    // Added by Muhammad Hassaan - 260201040
+// Handles keyboard input after the game ends
+if (gameState == 4 || gameState == 5) {
+    if (key == 27) {
+        exit(0);
+    }
+    return;
+}
+    // Added by Muhammad Hassaan - 260201040
     // Main menu keyboard controls
     if (gameState == 0) {
         if (key == '1') {
@@ -505,7 +652,9 @@ void PrintableKeys(unsigned char key, int x, int y) {
             gameState = 2;
         }
         else if (key == '2') {
-            cout << "Leaderboard coming soon!" << endl;
+           // Added by Muhammad Hassaan - 260201040
+// Opens the leaderboard screen
+            gameState = 6;
         }
         else if (key == '3' || key == 27) {
             exit(0);
@@ -551,7 +700,9 @@ void PrintableKeys(unsigned char key, int x, int y) {
         // Added by Muhammad Hassaan - 260201040
         // Initializes the HUD timer when the game starts
         timeLeft = GAME_SECONDS;
-
+// Added by Muhammad Hassaan - 260201040
+// Records the starting time of gameplay
+startTime = glutGet(GLUT_ELAPSED_TIME);
         gameState = 3;
     }
 }
@@ -612,7 +763,25 @@ void Timer(int unused) {
     int now = glutGet(GLUT_ELAPSED_TIME);
 
     if (gameState == 3) {
+// Added by Muhammad Hassaan - 260201040
+// Calculates the remaining gameplay time
+int elapsedSeconds = (now - startTime) / 1000;
+timeLeft = GAME_SECONDS - elapsedSeconds;
 
+if (timeLeft < 0) {
+    timeLeft = 0;
+}
+// Added by Muhammad Hassaan - 260201040
+// Checks whether the game has ended
+if ((END_ON_WIN && score >= WIN_SCORE) || timeLeft <= 0) {
+    gameState = (score >= WIN_SCORE) ? 4 : 5;
+    // Added by Muhammad Hassaan - 260201040
+// Updates and saves the leaderboard after gameplay
+updateLeaderboard();
+    glutTimerFunc(100, Timer, 0);
+glutPostRedisplay();
+return;
+}
         if (now - lastTrafficUpdate >= carSpeedMs) {
             moveTraffic();
             lastTrafficUpdate = now;
@@ -710,7 +879,11 @@ int main(int argc, char* argv[]) {
     int windowWidth  = 1020;
     int windowHeight = 840;
 
-    InitRandomizer();                              // seed the random number generator
+    InitRandomizer();         
+                     // seed the random number generator
+                     // Added by Muhammad Hassaan - 260201040
+// Loads saved high scores when the game opens
+loadHighScores();
 
     glutInit(&argc, argv);                         // initialize the graphics library
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA);  // use double-buffering for smooth animation
@@ -964,6 +1137,7 @@ void spawnObstacles() {
         if (findFreeTile(x, y, 3)) { obsX[i] = x; obsY[i] = y; }
     }
 }
+<<<<<<< HEAD
 // Added by: Muhammad Ayan Bajwa
 // Added Player movement, collisions, overtaking, and passenger pickup/drop-off
 #include <cstdlib>
@@ -1059,4 +1233,56 @@ void pickupOrDrop() {
         }
         setMsg("Picked up! Drive to the GREEN tile");
     }
+=======
+
+// Restored original traffic functions - Muhammad Hassaan - 260201040
+void moveTraffic() {
+
+    for (int i = 0; i < carCount; i++) {
+
+        for (int t = 0; t < 4; t++) {
+
+            int dir = (carDir[i] + t) % 4;
+
+            int nx = npcX[i] + DX[dir];
+            int ny = npcY[i] + DY[dir];
+
+            // Check board boundaries
+            if (!isInside(nx, ny))
+                continue;
+
+            // Avoid buildings when the board is initialized
+            if (board != NULL && board[ny][nx] == 1)
+                continue;
+
+            // Avoid other traffic cars
+            if (carAt(nx, ny, i) >= 0)
+                continue;
+
+            npcX[i] = nx;
+            npcY[i] = ny;
+            carDir[i] = dir;
+
+            break;
+        }
+    }
+}
+bool trafficCollision() {
+
+    for (int i = 0; i < carCount; i++) {
+
+        int px = 190 + npcX[i] * 30 + 2;
+        int py = (19 - npcY[i]) * 30 + 5;
+
+        if (carX < px + 26 &&
+            carX + 20 > px &&
+            carY < py + 20 &&
+            carY + 20 > py) {
+
+            return true;
+        }
+    }
+
+    return false;
+>>>>>>> origin/main
 }
