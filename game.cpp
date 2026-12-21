@@ -372,8 +372,17 @@ void drawHUD() {
     DrawString(205, 620, "Taxi: " + vehicleName(taxiColor),
                colors[WHITE]);
 
+   // Added by Muhammad Hassaan - 260201040
+// Changed the timer color when time is running out
+
+if (timeLeft <= 20) {
+    DrawString(590, 620, "Time: " + formatTimeStr(timeLeft),
+               colors[RED]);
+}
+else {
     DrawString(590, 620, "Time: " + formatTimeStr(timeLeft),
                colors[YELLOW]);
+}
 }
 
 // Added by Muhammad Hassaan - 260201040
@@ -423,21 +432,26 @@ void drawRightMenu() {
         DrawRoundRect(825, 440, 120, 50, colors[YELLOW], 10);
         DrawString(830, 410, "Yellow Taxi", colors[WHITE]);
     }
+// Added by Muhammad Hassaan - 260201040
+// Displayed the target score and top five leaderboard entries
 
-    DrawString(810, 350, "GAME STATUS", colors[YELLOW]);
+DrawString(810, 350, "Target: " + toStr(WIN_SCORE),
+           colors[WHITE]);
 
-    DrawString(810, 310, "Score: " + toStr(score),
-               colors[WHITE]);
+DrawString(810, 300, "TOP SCORES", colors[YELLOW]);
 
-    DrawString(810, 270, "Target: " + toStr(WIN_SCORE),
-               colors[WHITE]);
+for (int i = 0; i < 5; i++) {
+    string row = toStr(i + 1) + ". ";
 
-    DrawString(810, 230, "Time left", colors[WHITE]);
+    if (i < entryCount) {
+        row += names[i].substr(0, 8) + " - " + toStr(scores[i]);
+    }
+    else {
+        row += "---";
+    }
 
-    DrawString(810, 195, formatTimeStr(timeLeft),
-               colors[YELLOW]);
-
-    DrawString(810, 100, "GOOD LUCK!", colors[YELLOW]);
+    DrawString(810, 260 - i * 35, row, colors[WHITE]);
+}
 }
    // Added by Muhammad Hassaan - 260201040
 // Displays the top five players and their scores
@@ -492,8 +506,14 @@ if (gameState == 4 || gameState == 5) {
         DrawString(400, 500, "GAME OVER!", colors[RED]);
     }
 
-    DrawString(400, 450, "Final Score: " + to_string(score), colors[WHITE]);
-    DrawString(400, 400, "Press ESC to exit", colors[WHITE]);
+
+   // Added by Muhammad Hassaan - 260201040
+// Displays detailed results after the game ends
+
+DrawString(400, 450, "Player: " + playerName, colors[WHITE]);
+DrawString(400, 410, "Taxi: " + vehicleName(taxiColor), colors[WHITE]);
+DrawString(400, 370, "Final Score: " + toStr(score), colors[YELLOW]);
+DrawString(400, 310, "Press ESC to exit", colors[WHITE]);
 
     glutSwapBuffers();
     return;
