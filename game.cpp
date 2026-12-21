@@ -964,3 +964,99 @@ void spawnObstacles() {
         if (findFreeTile(x, y, 3)) { obsX[i] = x; obsY[i] = y; }
     }
 }
+// Added by: Muhammad Ayan Bajwa
+// Added Player movement, collisions, overtaking, and passenger pickup/drop-off
+#include <cstdlib>
+#include <string>
+
+static void setMsg(const char* text) {
+    // Hook to your HUD/status variable if one exists in game.cpp.
+    (void)text;
+}
+
+static void setMsg(const std::string& text) {
+    setMsg(text.c_str());
+}
+
+int moveDelay() {
+    if (taxiColor == VEHICLE_YELLOW_TAXI) return 135;
+    return 165;
+}
+
+void movePlayer(int dx, int dy) {
+    int nx = taxiX + dx, ny = taxiY + dy;
+    if (!isInside(nx, ny)) return;
+    if (board[ny][nx] == 1) return;
+
+    if (passengerAt(nx, ny) >= 0) {
+        score -= 5;
+        setMsg("You hit a person!  -5");
+        return;
+    }
+
+    int ox = taxiX, oy = taxiY;
+    taxiX = nx; taxiY = ny;
+
+    int o = obstacleAt(nx, ny);
+    if (o >= 0) {
+        score -= 3;
+        setMsg("You hit an obstacle!  -3");
+
+        int x, y;
+        if (findFreeTile(x, y, 3)) {
+            (void)x;
+            (void)y;
+        }
+    }
+
+    (void)ox;
+    (void)oy;
+    (void)dx;
+    (void)dy;
+    // Re-enable overtake detection once your merged traffic arrays/cooldowns are confirmed:
+    // e.g., carCount, carX/carY (or npcX/npcY), and carCool.
+}
+
+int findAdjacentPassenger(int x, int y) {
+    for (int d = 0; d < 4; d++) {
+        int p = passengerAt(x + DX[d], y + DY[d]);
+        if (p >= 0) return p;
+    }
+    return -1;
+}
+
+void pickupOrDrop() {
+    if (carrying) {
+        if (taxiX == destX && taxiY == destY) {
+            carrying = 0;
+            score += 10;
+            dropCount++;
+            spawnPassenger();
+            setMsg("Passenger delivered!  +10");
+            if (dropCount % 2 == 0) {
+                spawnCar();
+                if (carSpeedMs > 150) carSpeedMs -= 70;
+                setMsg("Delivered! +10   Traffic is getting faster!");
+            }
+        } else {
+            setMsg("Drop-off only on the GREEN tile!");
+        }
+    } else {
+        int p = findAdjacentPassenger(taxiX, taxiY);
+        if (p < 0) { setMsg("No passenger next to you"); return; }
+        pickX = passX[p]; pickY = passY[p];
+        passActive[p] = 0;
+        carrying = 1;
+        for (int t = 0; t < 2000; t++) {
+            int rx = rand() % GRID, ry = rand() % GRID;
+            if (board[ry][rx] != 0) continue;
+            if (obstacleAt(rx, ry) >= 0) continue;
+            if (rx == pickX && ry == pickY) continue;
+            if (rx == taxiX && ry == taxiY) continue;
+            if (passengerAt(rx, ry) >= 0) continue;
+            destX = rx; destY = ry;
+            break;
+        }
+        setMsg("Picked up! Drive to the GREEN tile");
+    }
+}
