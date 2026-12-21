@@ -1137,7 +1137,6 @@ void spawnObstacles() {
         if (findFreeTile(x, y, 3)) { obsX[i] = x; obsY[i] = y; }
     }
 }
-<<<<<<< HEAD
 // Added by: Muhammad Ayan Bajwa
 // Added Player movement, collisions, overtaking, and passenger pickup/drop-off
 #include <cstdlib>
@@ -1233,21 +1232,22 @@ void pickupOrDrop() {
         }
         setMsg("Picked up! Drive to the GREEN tile");
     }
-=======
+}
+
+
+
+
+
+
 
 // Restored original traffic functions - Muhammad Hassaan - 260201040
 void moveTraffic() {
-
     for (int i = 0; i < carCount; i++) {
-
         for (int t = 0; t < 4; t++) {
-
             int dir = (carDir[i] + t) % 4;
-
             int nx = npcX[i] + DX[dir];
             int ny = npcY[i] + DY[dir];
 
-            // Check board boundaries
             if (!isInside(nx, ny))
                 continue;
 
@@ -1262,11 +1262,11 @@ void moveTraffic() {
             npcX[i] = nx;
             npcY[i] = ny;
             carDir[i] = dir;
-
             break;
         }
     }
 }
+
 bool trafficCollision() {
 
     for (int i = 0; i < carCount; i++) {
@@ -1284,5 +1284,5 @@ bool trafficCollision() {
     }
 
     return false;
->>>>>>> origin/main
+
 }
