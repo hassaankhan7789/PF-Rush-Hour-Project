@@ -1286,3 +1286,206 @@ bool trafficCollision() {
     return false;
 
 }
+// Added by :Muhammad Ayan Bajwa
+// I added basic primitives, taxi art, board, destination, obstacles, passengers, and taxi drawing
+void drawRect(float x1, float y1, float x2, float y2) {
+    glBegin(GL_QUADS);
+    glVertex2f(x1, y1); glVertex2f(x2, y1);
+    glVertex2f(x2, y2); glVertex2f(x1, y2);
+    glEnd();
+}
+
+void drawRectOutline(float x1, float y1, float x2, float y2, float lw) {
+    glLineWidth(lw);
+    glBegin(GL_LINE_LOOP);
+    glVertex2f(x1, y1); glVertex2f(x2, y1);
+    glVertex2f(x2, y2); glVertex2f(x1, y2);
+    glEnd();
+    glLineWidth(1);
+}
+
+void drawCircle(float cx, float cy, float r) {
+    glBegin(GL_TRIANGLE_FAN);
+    glVertex2f(cx, cy);
+    for (int i = 0; i <= 24; i++) {
+        float a = i * 2.0f * 3.14159f / 24.0f;
+        glVertex2f(cx + r * cos(a), cy + r * sin(a));
+    }
+    glEnd();
+}
+
+void drawText(float x, float y, string s, void* font) {
+    glRasterPos2f(x, y);
+    for (int i = 0; i < (int)s.length(); i++)
+        glutBitmapCharacter(font, s[i]);
+}
+
+void drawRedTaxiArt(float px, float py, float w, float h) {
+    glColor3f(0.03f, 0.03f, 0.06f);
+    drawRect(px + 0.08f * w, py + 0.05f * h, px + 0.94f * w, py + 0.12f * h);
+
+    glColor3f(0.08f, 0.09f, 0.12f);
+    drawRect(px + 0.13f * w, py + 0.56f * h, px + 0.17f * w, py + 0.72f * h);
+    glColor3f(0.42f, 0.78f, 0.96f);
+    drawRect(px + 0.06f * w, py + 0.70f * h, px + 0.22f * w, py + 0.77f * h);
+
+    glColor3f(0.07f, 0.08f, 0.11f);
+    drawRect(px + 0.07f * w, py + 0.20f * h, px + 0.95f * w, py + 0.48f * h);
+    glColor3f(0.92f, 0.20f, 0.22f);
+    drawRect(px + 0.09f * w, py + 0.23f * h, px + 0.93f * w, py + 0.45f * h);
+
+    glColor3f(0.07f, 0.08f, 0.11f);
+    drawRect(px + 0.24f * w, py + 0.46f * h, px + 0.66f * w, py + 0.74f * h);
+    glColor3f(0.92f, 0.20f, 0.22f);
+    drawRect(px + 0.26f * w, py + 0.48f * h, px + 0.63f * w, py + 0.71f * h);
+
+    glColor3f(0.35f, 0.75f, 0.96f);
+    drawRect(px + 0.31f * w, py + 0.50f * h, px + 0.46f * w, py + 0.67f * h);
+    drawRect(px + 0.48f * w, py + 0.50f * h, px + 0.59f * w, py + 0.67f * h);
+
+    glColor3f(1.0f, 0.85f, 0.25f);
+    drawRect(px + 0.09f * w, py + 0.36f * h, px + 0.14f * w, py + 0.44f * h);
+    glColor3f(0.75f, 0.93f, 1.0f);
+    drawRect(px + 0.84f * w, py + 0.39f * h, px + 0.93f * w, py + 0.44f * h);
+
+    float r = 0.16f * h;
+    float wy = py + 0.22f * h;
+    float wx1 = px + 0.25f * w;
+    float wx2 = px + 0.77f * w;
+
+    glColor3f(0.05f, 0.05f, 0.07f);
+    drawCircle(wx1, wy, r);
+    drawCircle(wx2, wy, r);
+
+    glColor3f(0.95f, 0.52f, 0.05f);
+    drawCircle(wx1, wy, r * 0.62f);
+    drawCircle(wx2, wy, r * 0.62f);
+
+    glColor3f(0.12f, 0.12f, 0.15f);
+    drawCircle(wx1, wy, r * 0.22f);
+    drawCircle(wx2, wy, r * 0.22f);
+}
+
+void drawYellowTaxiArt(float px, float py, float w, float h) {
+    glColor3f(0.35f, 0.38f, 0.45f);
+    drawRect(px + 0.08f * w, py + 0.06f * h, px + 0.92f * w, py + 0.11f * h);
+
+    glColor3f(0.08f, 0.09f, 0.12f);
+    drawRect(px + 0.10f * w, py + 0.72f * h, px + 0.28f * w, py + 0.80f * h);
+    drawRect(px + 0.14f * w, py + 0.44f * h, px + 0.24f * w, py + 0.74f * h);
+    glColor3f(1.0f, 0.82f, 0.18f);
+    drawRect(px + 0.12f * w, py + 0.73f * h, px + 0.26f * w, py + 0.78f * h);
+    drawRect(px + 0.16f * w, py + 0.46f * h, px + 0.22f * w, py + 0.72f * h);
+
+    glColor3f(0.08f, 0.09f, 0.12f);
+    drawRect(px + 0.22f * w, py + 0.24f * h, px + 0.92f * w, py + 0.48f * h);
+    drawRect(px + 0.30f * w, py + 0.46f * h, px + 0.56f * w, py + 0.64f * h);
+
+    glColor3f(1.0f, 0.80f, 0.15f);
+    drawRect(px + 0.24f * w, py + 0.27f * h, px + 0.89f * w, py + 0.45f * h);
+    drawRect(px + 0.32f * w, py + 0.46f * h, px + 0.54f * w, py + 0.60f * h);
+
+    glColor3f(0.32f, 0.72f, 0.96f);
+    drawRect(px + 0.36f * w, py + 0.48f * h, px + 0.54f * w, py + 0.58f * h);
+    glColor3f(0.85f, 0.95f, 1.0f);
+    drawRect(px + 0.48f * w, py + 0.50f * h, px + 0.55f * w, py + 0.66f * h);
+
+    glColor3f(1.0f, 0.80f, 0.15f);
+    drawRect(px + 0.84f * w, py + 0.24f * h, px + 0.94f * w, py + 0.34f * h);
+
+    float r = 0.20f * h;
+    float wy = py + 0.26f * h;
+    float wx1 = px + 0.24f * w;
+    float wx2 = px + 0.74f * w;
+
+    glColor3f(0.07f, 0.08f, 0.12f);
+    drawCircle(wx1, wy, r);
+    drawCircle(wx2, wy, r);
+
+    glColor3f(0.35f, 0.38f, 0.48f);
+    drawCircle(wx1, wy, r * 0.62f);
+    drawCircle(wx2, wy, r * 0.62f);
+
+    glColor3f(0.92f, 0.94f, 0.98f);
+    drawCircle(wx1, wy, r * 0.22f);
+    drawCircle(wx2, wy, r * 0.22f);
+}
+
+void drawVehicleArt(int type, float px, float py, float w, float h) {
+    if (type == VEHICLE_RED_TAXI) drawRedTaxiArt(px, py, w, h);
+    else drawYellowTaxiArt(px, py, w, h);
+}
+
+void drawBoard() {
+    for (int y = 0; y < GRID; y++) {
+        for (int x = 0; x < GRID; x++) {
+            float px = tilePX(x), py = tilePY(y);
+            if (board[y][x] == 0) {
+                glColor3f(1.0f, 1.0f, 1.0f);
+                drawRect(px, py, px + CELL, py + CELL);
+                glColor3f(0.88f, 0.88f, 0.88f);
+                drawRectOutline(px, py, px + CELL, py + CELL, 1.0f);
+            } else {
+                glColor3f(0.0f, 0.0f, 0.0f);
+                drawRect(px, py, px + CELL, py + CELL);
+                glColor3f(0.30f, 0.30f, 0.38f);
+                drawRect(px + 6, py + 6, px + 12, py + 12);
+                drawRect(px + 18, py + 6, px + 24, py + 12);
+                drawRect(px + 6, py + 18, px + 12, py + 24);
+                drawRect(px + 18, py + 18, px + 24, py + 24);
+                glColor3f(0.22f, 0.22f, 0.30f);
+                drawRectOutline(px + 1, py + 1, px + CELL - 1, py + CELL - 1, 1.0f);
+            }
+        }
+    }
+}
+
+void drawDestination() {
+    if (!carrying) return;
+    float px = tilePX(destX), py = tilePY(destY);
+    glColor3f(0.15f, 0.85f, 0.15f);
+    drawRect(px, py, px + CELL, py + CELL);
+    glColor3f(0.0f, 0.5f, 0.0f);
+    drawRectOutline(px + 1, py + 1, px + CELL - 1, py + CELL - 1, 2.0f);
+}
+
+void drawObstacle(int x, int y, int type) {
+    float px = tilePX(x), py = tilePY(y);
+    if (type == 0) {
+        glColor3f(0.45f, 0.25f, 0.1f);
+        drawRect(px + 13, py + 3, px + 17, py + 14);
+        glColor3f(0.1f, 0.6f, 0.1f);
+        drawCircle(px + 15, py + 19, 8);
+    } else {
+        glColor3f(0.85f, 0.6f, 0.3f);
+        drawRect(px + 5, py + 5, px + 25, py + 25);
+        glColor3f(0.5f, 0.3f, 0.1f);
+        glBegin(GL_LINES);
+        glVertex2f(px + 5, py + 15); glVertex2f(px + 25, py + 15);
+        glVertex2f(px + 15, py + 5); glVertex2f(px + 15, py + 25);
+        glEnd();
+    }
+}
+
+void drawPassenger(int x, int y) {
+    float px = tilePX(x), py = tilePY(y);
+    glColor3f(0, 0, 0);
+    drawCircle(px + 15, py + 23, 3.5f);
+    glLineWidth(2);
+    glBegin(GL_LINES);
+    glVertex2f(px + 15, py + 19); glVertex2f(px + 15, py + 10);
+    glVertex2f(px + 8,  py + 15); glVertex2f(px + 22, py + 15);
+    glVertex2f(px + 15, py + 10); glVertex2f(px + 10, py + 3);
+    glVertex2f(px + 15, py + 10); glVertex2f(px + 20, py + 3);
+    glEnd();
+    glLineWidth(1);
+}
+
+void drawTaxi() {
+    float px = tilePX(taxiX), py = tilePY(taxiY);
+    drawVehicleArt(taxiColor, px, py, (float)CELL, (float)CELL);
+    if (carrying) {
+        glColor3f(1.0f, 0.95f, 0.80f);
+        drawCircle(px + 15, py + 24, 2.5f);
+    }
+}
