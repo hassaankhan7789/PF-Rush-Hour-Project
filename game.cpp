@@ -1574,3 +1574,88 @@ void specialUp(int k, int x, int y) {
     else if (k == GLUT_KEY_LEFT && holdDX == -1)    holdDX = 0;
     else if (k == GLUT_KEY_RIGHT && holdDX == 1)    holdDX = 0;
 }
+// Day 6: Car graphics, board border, full game draw, and arrow-key controls
+void drawCarShape(float px, float py, float size, float r, float g, float b) {
+    glColor3f(r, g, b);
+    drawRect(px + 0.10f * size, py + 0.25f * size, px + 0.90f * size, py + 0.65f * size);
+    drawRect(px + 0.25f * size, py + 0.65f * size, px + 0.75f * size, py + 0.85f * size);
+    glColor3f(0.7f, 0.9f, 1.0f);
+    drawRect(px + 0.32f * size, py + 0.68f * size, px + 0.48f * size, py + 0.80f * size);
+    drawRect(px + 0.52f * size, py + 0.68f * size, px + 0.68f * size, py + 0.80f * size);
+    glColor3f(0.0f, 0.0f, 0.0f);
+    drawCircle(px + 0.28f * size, py + 0.25f * size, 0.12f * size);
+    drawCircle(px + 0.72f * size, py + 0.25f * size, 0.12f * size);
+}
+
+void drawNPCCar(int x, int y, int color) {
+    float px = tilePX(x), py = tilePY(y);
+    switch (color) {
+        case 0:  drawCarShape(px, py, CELL, 0.2f, 0.4f, 0.9f); break;
+        case 1:  drawCarShape(px, py, CELL, 0.2f, 0.7f, 0.2f); break;
+        case 2:  drawCarShape(px, py, CELL, 0.6f, 0.2f, 0.7f); break;
+        default: drawCarShape(px, py, CELL, 0.1f, 0.8f, 0.8f); break;
+    }
+}
+
+void drawBorder() {
+    float bx0 = (float)BOARD_X0;
+    float bx1 = (float)(BOARD_X0 + BOARD_PX);
+    float by0 = (float)BOARD_Y0;
+    float by1 = (float)(BOARD_Y0 + BOARD_PX);
+
+    glColor3f(0.10f, 0.10f, 0.16f);
+    drawRect(bx0, by0, bx1, by0 + 5);
+    drawRect(bx0, by1 - 5, bx1, by1);
+    drawRect(bx0, by0, bx0 + 5, by1);
+    drawRect(bx1 - 5, by0, bx1, by1);
+
+    glColor3f(1.0f, 0.85f, 0.0f);
+    drawRectOutline(bx0 + 5, by0 + 5, bx1 - 5, by1 - 5, 2.0f);
+}
+
+void drawGame() {
+    drawLeftMenu();
+    drawRightMenu();
+    drawBoard();
+    drawDestination();
+    for (int i = 0; i < NUM_OBS; i++)
+        if (obsX[i] >= 0) drawObstacle(obsX[i], obsY[i], obsType[i]);
+    for (int i = 0; i < MAX_PASS; i++)
+        if (passActive[i]) drawPassenger(passX[i], passY[i]);
+    for (int i = 0; i < carCount; i++)
+        drawNPCCar(npcX[i], npcY[i], carColor[i]);
+    drawTaxi();
+    drawBorder();
+    drawHUD();
+}
+
+void clearHoldKeys() {
+    holdDX = 0;
+    holdDY = 0;
+}
+
+void special(int k, int x, int y) {
+    (void)x; (void)y;
+    if (gameState != 3 || autoMode) return;
+
+    if      (k == GLUT_KEY_UP)    { holdDX = 0;  holdDY = -1; }
+    else if (k == GLUT_KEY_DOWN)  { holdDX = 0;  holdDY = 1;  }
+    else if (k == GLUT_KEY_LEFT)  { holdDX = -1; holdDY = 0;  }
+    else if (k == GLUT_KEY_RIGHT) { holdDX = 1;  holdDY = 0;  }
+    else return;
+
+    int now = glutGet(GLUT_ELAPSED_TIME);
+    if (now - lastMove >= moveDelay()) {
+        lastMove = now;
+        movePlayer(holdDX, holdDY);
+        glutPostRedisplay();
+    }
+}
+
+void specialUp(int k, int x, int y) {
+    (void)x; (void)y;
+    if      (k == GLUT_KEY_UP && holdDY == -1)    holdDY = 0;
+    else if (k == GLUT_KEY_DOWN && holdDY == 1)     holdDY = 0;
+    else if (k == GLUT_KEY_LEFT && holdDX == -1)    holdDX = 0;
+    else if (k == GLUT_KEY_RIGHT && holdDX == 1)    holdDX = 0;
+}
