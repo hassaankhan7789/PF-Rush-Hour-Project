@@ -1778,3 +1778,112 @@ void specialUp(int k, int x, int y) {
     else if (k == GLUT_KEY_LEFT && holdDX == -1)    holdDX = 0;
     else if (k == GLUT_KEY_RIGHT && holdDX == 1)    holdDX = 0;
 }
+// Day 7: AUTO driving with BFS pathfinding
+int findStep(int mode, int avoidCars, int &sdx, int &sdy) {
+    int dist[GRID][GRID], parX[GRID][GRID], parY[GRID][GRID];
+    int qx[GRID * GRID], qy[GRID * GRID];
+    int head = 0, tail = 0;
+    for (int y = 0; y < GRID; y++)
+        for (int x = 0; x < GRID; x++)
+            dist[y][x] = -1;
+
+    dist[taxiY][taxiX] = 0;
+    qx[tail] = taxiX; qy[tail] = taxiY; tail++;
+    int fx = -1, fy = -1;
+
+    while (head < tail) {
+        int cx = qx[head], cy = qy[head]; head++;
+        int isTarget = (mode == 1) ? (cx == destX && cy == destY)
+                                   : (findAdjacentPassenger(cx, cy) >= 0);
+        if (isTarget) { fx = cx; fy = cy; break; }
+        for (int d = 0; d < 4; d++) {
+            int nx = cx + DX[d], ny = cy + DY[d];
+            if (!isInside(nx, ny) || board[ny][nx] != 0 || dist[ny][nx] != -1) continue;
+            if (obstacleAt(nx, ny) >= 0 || passengerAt(nx, ny) >= 0) continue;
+            if (avoidCars && carAt(nx, ny, -1) >= 0) continue;
+            dist[ny][nx] = dist[cy][cx] + 1;
+            parX[ny][nx] = cx; parY[ny][nx] = cy;
+            qx[tail] = nx; qy[tail] = ny; tail++;
+        }
+    }
+    if (fx < 0 || (fx == taxiX && fy == taxiY)) return 0;
+
+    int x = fx, y = fy;
+    while (!(parX[y][x] == taxiX && parY[y][x] == taxiY)) {
+        int px = parX[y][x], py = parY[y][x];
+        x = px; y = py;
+    }
+    sdx = x - taxiX;
+    sdy = y - taxiY;
+    return 1;
+}
+
+int findStepToTile(int tx, int ty, int avoidCars, int &sdx, int &sdy) {
+    int dist[GRID][GRID], parX[GRID][GRID], parY[GRID][GRID];
+    int qx[GRID * GRID], qy[GRID * GRID];
+    int head = 0, tail = 0;
+    for (int y = 0; y < GRID; y++)
+        for (int x = 0; x < GRID; x++)
+            dist[y][x] = -1;
+
+    dist[taxiY][taxiX] = 0;
+    qx[tail] = taxiX; qy[tail] = taxiY; tail++;
+    int found = 0;
+
+    while (head < tail) {
+        int cx = qx[head], cy = qy[head]; head++;
+        if (cx == tx && cy == ty) { found = 1; break; }
+        for (int d = 0; d < 4; d++) {
+            int nx = cx + DX[d], ny = cy + DY[d];
+            if (!isInside(nx, ny) || board[ny][nx] != 0 || dist[ny][nx] != -1) continue;
+            if (obstacleAt(nx, ny) >= 0 || passengerAt(nx, ny) >= 0) continue;
+            if (avoidCars && carAt(nx, ny, -1) >= 0) continue;
+            dist[ny][nx] = dist[cy][cx] + 1;
+            parX[ny][nx] = cx; parY[ny][nx] = cy;
+            qx[tail] = nx; qy[tail] = ny; tail++;
+        }
+    }
+    if (!found || (tx == taxiX && ty == taxiY)) return 0;
+
+    int x = tx, y = ty;
+    while (!(parX[y][x] == taxiX && parY[y][x] == taxiY)) {
+        int px = parX[y][x], py = parY[y][x];
+        x = px; y = py;
+    }
+    sdx = x - taxiX;
+    sdy = y - taxiY;
+    return 1;
+}
+
+void autoDriveStep() {
+    int now = glutGet(GLUT_ELAPSED_TIME);
+    if (now - lastMove < moveDelay()) return;
+    lastMove = now;
+
+    if (carrying) {
+        if (taxiX == destX && taxiY == destY) { pickupOrDrop(); return; }
+        int dx = 0, dy = 0;
+        if (findStepToTile(destX, destY, 1, dx, dy) ||
+            findStepToTile(destX, destY, 0, dx, dy)) {
+            movePlayer(dx, dy);
+            return;
+        }
+    } else {
+        if (findAdjacentPassenger(taxiX, taxiY) >= 0) { pickupOrDrop(); return; }
+        int dx = 0, dy = 0;
+        if (findStep(0, 1, dx, dy) || findStep(0, 0, dx, dy)) {
+            movePlayer(dx, dy);
+            return;
+        }
+    }
+
+    for (int d = 0; d < 4; d++) {
+        int nx = taxiX + DX[d], ny = taxiY + DY[d];
+        if (isInside(nx, ny) && board[ny][nx] == 0 &&
+            obstacleAt(nx, ny) < 0 && passengerAt(nx, ny) < 0 &&
+            carAt(nx, ny, -1) < 0) {
+            movePlayer(DX[d], DY[d]);
+            return;
+        }
+    }
+}
