@@ -96,6 +96,21 @@ void pickupOrDrop();
 float tilePX(int x);
 float tilePY(int y);
 int moveDelay();
+// Connects existing driving and graphics functions
+void autoDriveStep();
+void clearHoldKeys();
+void special(int k, int x, int y);
+void specialUp(int k, int x, int y);
+void drawNPCCar(int x, int y, int color);
+void drawBorder();
+void switchVehicleInGame(int v);
+void drawDetailedBoard();
+void drawDestination();
+int passengerAt(int x, int y);
+int obstacleAt(int x, int y);
+void drawObstacle(int x, int y, int type);
+void drawPassenger(int x, int y);
+void drawTaxi();
 // Added by Muhammad Hassaan - 260201040
 // Checks whether a traffic car occupies a position
 int carAt(int x, int y, int skip) {
@@ -122,6 +137,10 @@ void spawnCar() {
 if (board != NULL && board[y][x] == 1) continue;
 if (x == taxiX && y == taxiY) continue;
         if (carAt(x, y, -1) >= 0) continue;
+        // Prevents traffic from spawning on passengers and obstacles
+if (passengerAt(x, y) >= 0) continue;
+if (obstacleAt(x, y) >= 0) continue;
+if (carrying && x == destX && y == destY) continue;
 
         npcX[carCount] = x;
         npcY[carCount] = y;
@@ -145,25 +164,15 @@ void initTraffic() {
 }
 // Added by Muhammad Hassaan - 260201040
 // Displayed traffic cars on the screen
+// Displays NPC traffic using detailed car graphics
 void drawTraffic() {
-    float trafficColors[4][3] = {
-        {0.2f, 0.4f, 0.9f},
-        {0.2f, 0.7f, 0.2f},
-        {0.6f, 0.2f, 0.7f},
-        {0.1f, 0.8f, 0.8f}
-    };
-
     for (int i = 0; i < carCount; i++) {
-        int px = 190 + npcX[i] * 30;
-        int py = (19 - npcY[i]) * 30;
-
-        DrawRoundRect(px + 2, py + 5, 26, 20,
-                      trafficColors[carColor[i]], 4);
-
-        DrawRoundRect(px + 8, py + 12, 14, 8,
-                      colors[WHITE], 2);
+        drawNPCCar(npcX[i], npcY[i], carColor[i]);
     }
 }
+
+   
+
 // Added by Hassaan - 260201040
 // Returns the selected taxi name
 string vehicleName(int v) {
@@ -232,7 +241,29 @@ void SetCanvasSize(int width, int height) {
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
 }
+// Added by Muhammad Hassaan - 260201040
+// Maintains the game layout when the window is resized
+void reshape(int w, int h) {
+    if (w < 1) w = 1;
+    if (h < 1) h = 1;
 
+    float ratio = 980.0f / 740.0f;
+
+    int newW = w;
+    int newH = w / ratio;
+
+    if (newH > h) {
+        newH = h;
+        newW = h * ratio;
+    }
+
+    glViewport((w - newW) / 2,
+               (h - newH) / 2,
+               newW, newH);
+
+    SetCanvasSize(980, 740);
+    glutPostRedisplay();
+}
 
 // ============================================================
 //  drawCar
@@ -349,7 +380,12 @@ void initGame() {
     score = 0;
     carrying = 0;
     dropCount = 0;
+    carCount = 0;
     lastMove = 0;
+    // Resets driving controls when a new game starts
+autoMode = 0;
+clearHoldKeys();
+    hitUntil = 0;
     msg = "";
     msgUntil = 0;
 
@@ -373,6 +409,27 @@ void initGame() {
     timeLeft = GAME_SECONDS;
     startTime = glutGet(GLUT_ELAPSED_TIME);
     gameState = 3;
+}
+// Draws numbered menu badges
+void drawNumberBadge(float x, float y, float w, float h,
+                     string number, int active) {
+
+    DrawRoundRect(x, y, w, h,
+        active ? colors[YELLOW] : colors[DARK_OLIVE_GREEN], 5);
+
+    DrawString(x + 11, y + 7, number,
+        active ? colors[BLACK] : colors[WHITE]);
+}
+
+// Draws selectable side menu buttons
+void drawSideButton(float x, float y, float w, float h,
+                    string label, int active) {
+
+    DrawRoundRect(x, y, w, h,
+        active ? colors[YELLOW] : colors[BLACK], 5);
+
+    DrawString(x + 7, y + 6, label,
+        active ? colors[BLACK] : colors[WHITE]);
 }
 void drawMenu() {
     DrawString(365, 574, "R U S H   H O U R", colors[YELLOW]);
@@ -489,6 +546,9 @@ void drawLeftMenu() {
     DrawString(20, 515, "CONTROLS", colors[YELLOW]);
     DrawString(20, 480, "Arrows: Move", colors[WHITE]);
     DrawString(20, 450, "Space: Pickup", colors[WHITE]);
+    DrawString(20, 420,
+           autoMode ? "A: Auto ON" : "A: Auto OFF",
+           colors[WHITE]);
 
     DrawString(20, 390, "SCORING", colors[YELLOW]);
     DrawString(20, 350, "Delivery: +10", colors[WHITE]);
@@ -525,10 +585,10 @@ void drawRightMenu() {
         DrawString(830, 410, "Yellow Taxi", colors[WHITE]);
     }
 // Added by Muhammad Hassaan - 260201040
-// Displayed the target score and top five leaderboard entries
+// Displays taxi switching controls and top five leaderboard entries
 
-DrawString(810, 350, "Target: " + toStr(WIN_SCORE),
-           colors[WHITE]);
+DrawString(810, 370, "1: Red Taxi", colors[WHITE]);
+DrawString(810, 340, "2: Yellow Taxi", colors[WHITE]);
 
 DrawString(810, 300, "TOP SCORES", colors[YELLOW]);
 
@@ -684,11 +744,22 @@ if (gameState == 0) {
     }
     // Added by Muhammad Hassaan - 260201040
 // Displays the generated city board
-drawBoard();
-    // Display traffic cars
-    drawTraffic();
-    // Draw the player's car
-    drawCar();
+drawDetailedBoard();
+drawDestination();
+
+for (int i = 0; i < NUM_OBS; i++) {
+    if (obsX[i] >= 0 && obsY[i] >= 0)
+        drawObstacle(obsX[i], obsY[i], obsType[i]);
+}
+
+for (int i = 0; i < MAX_PASS; i++) {
+    if (passActive[i])
+        drawPassenger(passX[i], passY[i]);
+}
+
+drawTraffic();
+drawTaxi();
+drawBorder();
     // Added by Muhammad Hassaan - 260201040
     // Displays HUD and both side menus during gameplay
     if (gameState == 3) {
@@ -857,11 +928,28 @@ if (playerName.length() > 0) {
 
     // Added by Muhammad Hassaan - 260201040
 // Handled passenger pickup and drop-off
+// Toggles automatic driving during gameplay
+if (gameState == 3 && (key == 'a' || key == 'A')) {
+    autoMode = !autoMode;
+    clearHoldKeys();
+    lastMove = 0;
 
+    msg = autoMode ? "Auto-Drive ON" : "Auto-Drive OFF";
+    msgUntil = glutGet(GLUT_ELAPSED_TIME) + 1500;
+
+    glutPostRedisplay();
+    return;
+}
 if (gameState == 3 && key == ' ') {
     pickupOrDrop();
 }
+if (gameState == 3 && key == '1') {
+    switchVehicleInGame(VEHICLE_RED_TAXI);
+}
 
+if (gameState == 3 && key == '2') {
+    switchVehicleInGame(VEHICLE_YELLOW_TAXI);
+}
     glutPostRedisplay();    // redraw the screen after the key press
 }
 
@@ -908,9 +996,19 @@ if ((END_ON_WIN && score >= WIN_SCORE) || timeLeft <= 0) {
     // Added by Muhammad Hassaan - 260201040
 // Updates and saves the leaderboard after gameplay
 updateLeaderboard();
-    glutTimerFunc(100, Timer, 0);
+    glutTimerFunc(16, Timer, 0);
 glutPostRedisplay();
 return;
+}
+// Updates automatic and continuous manual driving
+if (autoMode) {
+    autoDriveStep();
+}
+else if ((holdDX != 0 || holdDY != 0) &&
+         now - lastMove >= moveDelay()) {
+
+    lastMove = now;
+    movePlayer(holdDX, holdDY);
 }
         if (now - lastTrafficUpdate >= carSpeedMs) {
             moveTraffic();
@@ -936,7 +1034,7 @@ return;
         wasColliding = false;
     }
 
-    glutTimerFunc(100, Timer, 0);
+    glutTimerFunc(16, Timer, 0);
     glutPostRedisplay();
 }
 
@@ -981,13 +1079,49 @@ void MousePressedAndMoved(int x, int y) {
 //  state  -> GLUT_DOWN (pressed) or GLUT_UP (released)
 //  x, y   -> mouse position when the click happened (pixels)
 // ============================================================
-void MouseClicked(int button, int state, int x, int y) {
 
-    if (button == GLUT_LEFT_BUTTON && state == GLUT_DOWN) {
-        cout << "Left click at (" << x << ", " << y << ")" << endl;
+
+// Added by Muhammad Hassaan - 260201040
+// Handles mouse clicks on game menus
+void MouseClicked(int button, int state, int x, int y) {
+    if (button != GLUT_LEFT_BUTTON || state != GLUT_DOWN)
+        return;
+
+    GLint vp[4];
+    glGetIntegerv(GL_VIEWPORT, vp);
+
+    if (vp[2] <= 0 || vp[3] <= 0) return;
+
+    float gx = (x - vp[0]) * 980.0f / vp[2];
+    float gy = (glutGet(GLUT_WINDOW_HEIGHT) - 1
+                - y - vp[1]) * 740.0f / vp[3];
+
+    if (gx < 0 || gx >= 980 || gy < 0 || gy >= 740)
+        return;
+
+    if (gameState == 0 && gx >= 350 && gx <= 650) {
+        if (gy >= 425 && gy <= 460)
+            PrintableKeys('1', x, y);
+        else if (gy >= 370 && gy <= 405)
+            PrintableKeys('2', x, y);
+        else if (gy >= 315 && gy <= 350)
+            PrintableKeys('3', x, y);
     }
-    else if (button == GLUT_RIGHT_BUTTON && state == GLUT_DOWN) {
-        cout << "Right click at (" << x << ", " << y << ")" << endl;
+    else if (gameState == 2 && gx >= 220 && gx <= 700) {
+        if (gy >= 405 && gy <= 460)
+            PrintableKeys('1', x, y);
+        else if (gy >= 305 && gy <= 360)
+            PrintableKeys('2', x, y);
+        else if (gy >= 220 && gy <= 255)
+            PrintableKeys('3', x, y);
+        else if (gy >= 120 && gy <= 155)
+            PrintableKeys(27, x, y);
+    }
+    else if (gameState == 3 && gx >= 795 && gx <= 975) {
+        if (gy >= 365 && gy <= 395)
+            PrintableKeys('1', x, y);
+        else if (gy >= 335 && gy < 365)
+            PrintableKeys('2', x, y);
     }
 
     glutPostRedisplay();
@@ -1006,8 +1140,8 @@ void MouseClicked(int button, int state, int x, int y) {
 // ============================================================
 int main(int argc, char* argv[]) {
 
-    int windowWidth  = 1020;
-    int windowHeight = 840;
+   int windowWidth = 980;
+int windowHeight = 740;
 
     InitRandomizer();         
                      // seed the random number generator
@@ -1021,15 +1155,17 @@ loadHighScores();
     glutInitWindowSize(windowWidth, windowHeight); // size of the window in pixels
     glutCreateWindow("Rush Hour - Department of Computing"); // window title bar text
     SetCanvasSize(windowWidth, windowHeight);      // set up the coordinate system
-
+glutIgnoreKeyRepeat(1);
     // Tell the library which functions to call for each event:
     glutDisplayFunc(GameDisplay);           // draw the scene
-    glutSpecialFunc(NonPrintableKeys);      // arrow keys, F-keys, etc.
+    glutReshapeFunc(reshape);
+   glutSpecialFunc(special);
+glutSpecialUpFunc(specialUp);     // arrow keys, F-keys, etc.
     glutKeyboardFunc(PrintableKeys);        // letters, numbers, Escape, etc.
     glutMouseFunc(MouseClicked);            // mouse button clicks
     glutPassiveMotionFunc(MouseMoved);      // mouse movement (no button held)
     glutMotionFunc(MousePressedAndMoved);   // mouse movement (button held down)
-    glutTimerFunc(100, Timer, 0);           // start the timer (fires every 100 ms)
+    glutTimerFunc(16, Timer, 0);           // start the timer (fires every 100 ms)
 
     // Hand control to the library – it will call our functions as needed.
     // This line never returns.
@@ -1113,9 +1249,23 @@ void balanceBuildings() {
         guard++;
         int x = rand() % GRID;
         int y = rand() % GRID;
-        if (board[y][x] != 1) continue;
-        board[y][x] = 0;
-        count--;
+       if (board[y][x] != 1) continue;
+
+bool touchesRoad = false;
+
+for (int d = 0; d < 4; d++) {
+    int nx = x + DX[d];
+    int ny = y + DY[d];
+
+    if (isInside(nx, ny) && board[ny][nx] == 0) {
+        touchesRoad = true;
+    }
+}
+
+if (!touchesRoad) continue;
+
+board[y][x] = 0;
+count--;
     }
 
     guard = 0;
@@ -1123,7 +1273,9 @@ void balanceBuildings() {
         guard++;
         int x = rand() % GRID;
         int y = rand() % GRID;
-        if ((x == 0 && y == 0) || (x == 0 && y == 1) || (x == 1 && y == 0)) continue;
+       // Prevents buildings from blocking boundary roads
+if (x == 0 || x == GRID - 1 ||
+    y == 0 || y == GRID - 1) continue;
         if (board[y][x] != 0) continue;
 
         board[y][x] = 1;
@@ -1173,9 +1325,13 @@ void generateBoard() {
         }
     }
 
-    board[0][0] = 0;
-    board[0][1] = 0;
-    board[1][0] = 0;
+ // Keeps all four boundaries connected
+for (int i = 0; i < GRID; i++) {
+    board[0][i] = 0;
+    board[GRID - 1][i] = 0;
+    board[i][0] = 0;
+    board[i][GRID - 1] = 0;
+}
 
     makeAllReachable();
     balanceBuildings();
@@ -1206,6 +1362,8 @@ int isTileFree(int x, int y) {
     if (!isInside(x, y)) return 0;
     if (board[y][x] != 0) return 0;
     if (x == taxiX && y == taxiY) return 0;
+    // Prevents objects from spawning on traffic cars
+if (carAt(x, y, -1) >= 0) return 0;
     if (passengerAt(x, y) >= 0) return 0;
     if (obstacleAt(x, y) >= 0) return 0;
     if (carrying && x == destX && y == destY) return 0;
@@ -1223,12 +1381,71 @@ int findFreeTile(int &x, int &y, int minDist) {
     return 0;
 }
 
+// Prevents passengers from blocking access to roads
+bool passengerTileSafe(int x, int y) {
+    if (x == 0 && y == 0) return false;
+
+    for (int i = 0; i < MAX_PASS; i++) {
+        if (passActive[i])
+            board[passY[i]][passX[i]] = 1;
+    }
+
+    board[y][x] = 1;
+
+    int vis[GRID][GRID];
+    computeReachable(vis);
+
+    bool safe = true;
+
+    for (int r = 0; r < GRID; r++) {
+        for (int c = 0; c < GRID; c++) {
+            if (board[r][c] == 0 && !vis[r][c])
+                safe = false;
+        }
+    }
+       // Ensures every waiting passenger has an accessible road
+for (int i = -1; i < MAX_PASS; i++) {
+    if (i >= 0 && !passActive[i]) continue;
+
+    int px = (i == -1) ? x : passX[i];
+    int py = (i == -1) ? y : passY[i];
+
+    bool accessible = false;
+
+    for (int d = 0; d < 4; d++) {
+        int nx = px + DX[d];
+        int ny = py + DY[d];
+
+        if (isInside(nx, ny) && vis[ny][nx])
+            accessible = true;
+    }
+
+    if (!accessible) safe = false;
+}
+    board[y][x] = 0;
+
+    for (int i = 0; i < MAX_PASS; i++) {
+        if (passActive[i])
+            board[passY[i]][passX[i]] = 0;
+    }
+
+    return safe;
+}
+// Added by Muhammad Hassaan - 260201040
+// Spawns passengers without disconnecting roads
 void spawnPassenger() {
     for (int i = 0; i < MAX_PASS; i++) {
         if (!passActive[i]) {
-            int x, y;
-            if (findFreeTile(x, y, 2)) {
-                passX[i] = x; passY[i] = y; passActive[i] = 1;
+            for (int t = 0; t < 2000; t++) {
+                int x, y;
+
+                if (!findFreeTile(x, y, 2)) return;
+                if (!passengerTileSafe(x, y)) continue;
+
+                passX[i] = x;
+                passY[i] = y;
+                passActive[i] = 1;
+                return;
             }
             return;
         }
@@ -1258,7 +1475,15 @@ static void setMsg(const char* text) {
 static void setMsg(const std::string& text) {
     setMsg(text.c_str());
 }
+void switchVehicleInGame(int v) {
+    if (gameState != 3) return;
 
+    taxiColor = v;
+    lastMove = 0;
+
+    setMsg("Switched to " + vehicleName(v));
+    glutPostRedisplay();
+}
 int moveDelay() {
     if (taxiColor == VEHICLE_YELLOW_TAXI) return 135;
     return 165;
@@ -1274,7 +1499,13 @@ void movePlayer(int dx, int dy) {
         setMsg("You hit a person!  -5");
         return;
     }
-
+// Applies a penalty when the taxi hits another car
+if (carAt(nx, ny, -1) >= 0) {
+    int penalty = (taxiColor == VEHICLE_RED_TAXI) ? 3 : 2;
+    score -= penalty;
+    setMsg("Hit car! -" + toStr(penalty));
+    return;
+}
     int ox = taxiX, oy = taxiY;
     taxiX = nx; taxiY = ny;
 
@@ -1350,20 +1581,31 @@ void pickupOrDrop() {
     } else {
         int p = findAdjacentPassenger(taxiX, taxiY);
         if (p < 0) { setMsg("No passenger next to you"); return; }
-        pickX = passX[p]; pickY = passY[p];
-        passActive[p] = 0;
-        carrying = 1;
-        for (int t = 0; t < 2000; t++) {
-            int rx = rand() % GRID, ry = rand() % GRID;
-            if (board[ry][rx] != 0) continue;
-            if (obstacleAt(rx, ry) >= 0) continue;
-            if (rx == pickX && ry == pickY) continue;
-            if (rx == taxiX && ry == taxiY) continue;
-            if (passengerAt(rx, ry) >= 0) continue;
-            destX = rx; destY = ry;
-            break;
-        }
-        setMsg("Picked up! Drive to the GREEN tile");
+       // Selects a valid destination before picking up a passenger
+int start = rand() % (GRID * GRID);
+
+for (int t = 0; t < GRID * GRID; t++) {
+    int pos = (start + t) % (GRID * GRID);
+    int rx = pos % GRID;
+    int ry = pos / GRID;
+
+    if (!isTileFree(rx, ry)) continue;
+    if (carAt(rx, ry, -1) >= 0) continue;
+
+    pickX = passX[p];
+    pickY = passY[p];
+
+    destX = rx;
+    destY = ry;
+
+    passActive[p] = 0;
+    carrying = 1;
+
+    setMsg("Picked up! Drive to the GREEN tile");
+    return;
+}
+
+setMsg("No available destination. Try again!");
     }
 }
 
@@ -1391,7 +1633,23 @@ void moveTraffic() {
             // Avoid other traffic cars
             if (carAt(nx, ny, i) >= 0)
                 continue;
+// Prevents traffic from moving onto passengers and obstacles
+if (passengerAt(nx, ny) >= 0) continue;
+if (obstacleAt(nx, ny) >= 0) continue;
+if (carrying && nx == destX && ny == destY) continue;
+// Prevents NPC cars from occupying the player's taxi tile
+if (nx == taxiX && ny == taxiY) {
+    int now = glutGet(GLUT_ELAPSED_TIME);
 
+    if (now >= hitUntil) {
+        int penalty = (taxiColor == VEHICLE_RED_TAXI) ? 3 : 2;
+        score -= penalty;
+        hitUntil = now + 1000;
+        setMsg("Car hit you! -" + toStr(penalty));
+    }
+
+    continue;
+}
             npcX[i] = nx;
             npcY[i] = ny;
             carDir[i] = dir;
@@ -1658,91 +1916,6 @@ void drawGame() {
         if (passActive[i]) drawPassenger(passX[i], passY[i]);
     for (int i = 0; i < carCount; i++)
      drawNPCCar(npcX[i], npcY[i], carColor[i]);
-    drawTaxi();
-    drawBorder();
-    drawHUD();
-}
-
-void clearHoldKeys() {
-    holdDX = 0;
-    holdDY = 0;
-}
-
-void special(int k, int x, int y) {
-    (void)x; (void)y;
-    if (gameState != 3 || autoMode) return;
-
-    if      (k == GLUT_KEY_UP)    { holdDX = 0;  holdDY = -1; }
-    else if (k == GLUT_KEY_DOWN)  { holdDX = 0;  holdDY = 1;  }
-    else if (k == GLUT_KEY_LEFT)  { holdDX = -1; holdDY = 0;  }
-    else if (k == GLUT_KEY_RIGHT) { holdDX = 1;  holdDY = 0;  }
-    else return;
-
-    int now = glutGet(GLUT_ELAPSED_TIME);
-    if (now - lastMove >= moveDelay()) {
-        lastMove = now;
-        movePlayer(holdDX, holdDY);
-        glutPostRedisplay();
-    }
-}
-
-void specialUp(int k, int x, int y) {
-    (void)x; (void)y;
-    if      (k == GLUT_KEY_UP && holdDY == -1)    holdDY = 0;
-    else if (k == GLUT_KEY_DOWN && holdDY == 1)     holdDY = 0;
-    else if (k == GLUT_KEY_LEFT && holdDX == -1)    holdDX = 0;
-    else if (k == GLUT_KEY_RIGHT && holdDX == 1)    holdDX = 0;
-}
-// Day 6: Car graphics, board border, full game draw, and arrow-key controls
-void drawCarShape(float px, float py, float size, float r, float g, float b) {
-    glColor3f(r, g, b);
-    drawRect(px + 0.10f * size, py + 0.25f * size, px + 0.90f * size, py + 0.65f * size);
-    drawRect(px + 0.25f * size, py + 0.65f * size, px + 0.75f * size, py + 0.85f * size);
-    glColor3f(0.7f, 0.9f, 1.0f);
-    drawRect(px + 0.32f * size, py + 0.68f * size, px + 0.48f * size, py + 0.80f * size);
-    drawRect(px + 0.52f * size, py + 0.68f * size, px + 0.68f * size, py + 0.80f * size);
-    glColor3f(0.0f, 0.0f, 0.0f);
-    drawCircle(px + 0.28f * size, py + 0.25f * size, 0.12f * size);
-    drawCircle(px + 0.72f * size, py + 0.25f * size, 0.12f * size);
-}
-
-void drawNPCCar(int x, int y, int color) {
-    float px = tilePX(x), py = tilePY(y);
-    switch (color) {
-        case 0:  drawCarShape(px, py, CELL, 0.2f, 0.4f, 0.9f); break;
-        case 1:  drawCarShape(px, py, CELL, 0.2f, 0.7f, 0.2f); break;
-        case 2:  drawCarShape(px, py, CELL, 0.6f, 0.2f, 0.7f); break;
-        default: drawCarShape(px, py, CELL, 0.1f, 0.8f, 0.8f); break;
-    }
-}
-
-void drawBorder() {
-    float bx0 = (float)BOARD_X0;
-    float bx1 = (float)(BOARD_X0 + BOARD_PX);
-    float by0 = (float)BOARD_Y0;
-    float by1 = (float)(BOARD_Y0 + BOARD_PX);
-
-    glColor3f(0.10f, 0.10f, 0.16f);
-    drawRect(bx0, by0, bx1, by0 + 5);
-    drawRect(bx0, by1 - 5, bx1, by1);
-    drawRect(bx0, by0, bx0 + 5, by1);
-    drawRect(bx1 - 5, by0, bx1, by1);
-
-    glColor3f(1.0f, 0.85f, 0.0f);
-    drawRectOutline(bx0 + 5, by0 + 5, bx1 - 5, by1 - 5, 2.0f);
-}
-
-void drawGame() {
-    drawLeftMenu();
-    drawRightMenu();
-    drawBoard();
-    drawDestination();
-    for (int i = 0; i < NUM_OBS; i++)
-        if (obsX[i] >= 0) drawObstacle(obsX[i], obsY[i], obsType[i]);
-    for (int i = 0; i < MAX_PASS; i++)
-        if (passActive[i]) drawPassenger(passX[i], passY[i]);
-    for (int i = 0; i < carCount; i++)
-        drawNPCCar(npcX[i], npcY[i], carColor[i]);
     drawTaxi();
     drawBorder();
     drawHUD();
