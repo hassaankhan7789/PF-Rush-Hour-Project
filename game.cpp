@@ -437,11 +437,14 @@ void drawMenu() {
     DrawString(405, 538, "CITY PICKUP & DROP CHALLENGE",
                colors[WHITE]);
 
-    DrawString(355, 431, "1. Start Game", colors[WHITE]);
+    drawNumberBadge(355, 425, 36, 32, "1", 0);
+DrawString(405, 431, "Start Game", colors[WHITE]);
 
-    DrawString(355, 377, "2. View Leaderboard", colors[WHITE]);
+drawNumberBadge(355, 371, 36, 32, "2", 0);
+DrawString(405, 377, "View Leaderboard", colors[WHITE]);
 
-    DrawString(355, 323, "3. Exit", colors[WHITE]);
+drawNumberBadge(355, 317, 36, 32, "3", 0);
+DrawString(405, 323, "Exit", colors[WHITE]);
 
     DrawString(295, 235, "Press 1, 2 or 3 to select",
                colors[YELLOW]);
@@ -456,11 +459,11 @@ void drawTaxiScreen() {
     DrawString(335, 550, "Choose your taxi",
                colors[WHITE]);
 
-    DrawRoundRect(220, 405, 100, 55, colors[RED], 10);
-    DrawString(380, 430, "1. Red Taxi", colors[WHITE]);
+DrawRoundRect(220, 405, 100, 55, colors[RED], 10);
+DrawString(380, 430, "1. Red Taxi", colors[WHITE]);
 
-    DrawRoundRect(220, 305, 100, 55, colors[YELLOW], 10);
-    DrawString(380, 330, "2. Yellow Taxi", colors[WHITE]);
+DrawRoundRect(220, 305, 100, 55, colors[YELLOW], 10);
+DrawString(380, 330, "2. Yellow Taxi", colors[WHITE]);
 
     DrawString(380, 230, "3. Random Taxi", colors[WHITE]);
 
@@ -545,10 +548,11 @@ void drawLeftMenu() {
 
     DrawString(20, 515, "CONTROLS", colors[YELLOW]);
     DrawString(20, 480, "Arrows: Move", colors[WHITE]);
-    DrawString(20, 450, "Space: Pickup", colors[WHITE]);
-    DrawString(20, 420,
-           autoMode ? "A: Auto ON" : "A: Auto OFF",
-           colors[WHITE]);
+    drawSideButton(13, 445, 164, 29, "Space: P/D", 0);
+
+drawSideButton(13, 415, 164, 29,
+               autoMode ? "A: Auto ON" : "A: Auto OFF",
+               autoMode);
 
     DrawString(20, 390, "SCORING", colors[YELLOW]);
     DrawString(20, 350, "Delivery: +10", colors[WHITE]);
@@ -587,8 +591,11 @@ void drawRightMenu() {
 // Added by Muhammad Hassaan - 260201040
 // Displays taxi switching controls and top five leaderboard entries
 
-DrawString(810, 370, "1: Red Taxi", colors[WHITE]);
-DrawString(810, 340, "2: Yellow Taxi", colors[WHITE]);
+drawSideButton(803, 365, 164, 29, "1: Red Taxi",
+               taxiColor == VEHICLE_RED_TAXI);
+
+drawSideButton(803, 335, 164, 29, "2: Yellow Taxi",
+               taxiColor == VEHICLE_YELLOW_TAXI);
 
 DrawString(810, 300, "TOP SCORES", colors[YELLOW]);
 
@@ -1123,7 +1130,31 @@ void MouseClicked(int button, int state, int x, int y) {
         else if (gy >= 335 && gy < 365)
             PrintableKeys('2', x, y);
     }
-
+         else if (gameState == 3 && gx >= 13 && gx <= 177) {
+    if (gy >= 445 && gy <= 474)
+        PrintableKeys(' ', x, y);
+    else if (gy >= 415 && gy <= 444)
+        PrintableKeys('a', x, y);
+}
+else if (gameState == 1 && gx >= 290 && gx <= 730) {
+    if (gy >= 250 && gy <= 290)
+        PrintableKeys(13, x, y);
+    else if (gy >= 200 && gy <= 240)
+        PrintableKeys(27, x, y);
+}
+else if (gameState == 6 && gx >= 350 && gx <= 700) {
+    if (gy >= 90 && gy <= 130)
+        PrintableKeys(27, x, y);
+}
+else if ((gameState == 4 || gameState == 5) &&
+         gx >= 350 && gx <= 700) {
+    if (gy >= 300 && gy <= 335)
+        PrintableKeys(13, x, y);
+    else if (gy >= 260 && gy <= 295)
+        PrintableKeys('r', x, y);
+    else if (gy >= 220 && gy <= 255)
+        PrintableKeys(27, x, y);
+}
     glutPostRedisplay();
 }
 
@@ -1383,7 +1414,10 @@ int findFreeTile(int &x, int &y, int minDist) {
 
 // Prevents passengers from blocking access to roads
 bool passengerTileSafe(int x, int y) {
-    if (x == 0 && y == 0) return false;
+   // Keeps all four outer roads free of waiting passengers
+if (x == 0 || y == 0 ||
+    x == GRID - 1 || y == GRID - 1)
+    return false;
 
     for (int i = 0; i < MAX_PASS; i++) {
         if (passActive[i])
@@ -1618,8 +1652,16 @@ setMsg("No available destination. Try again!");
 // Restored original traffic functions - Muhammad Hassaan - 260201040
 void moveTraffic() {
     for (int i = 0; i < carCount; i++) {
-        for (int t = 0; t < 4; t++) {
-            int dir = (carDir[i] + t) % 4;
+       // Added by Muhammad Hassaan - 260201040
+// Allows traffic cars to change directions at intersections
+int startDir = carDir[i];
+
+if (rand() % 3 == 0) {
+    startDir = rand() % 4;
+}
+
+for (int t = 0; t < 4; t++) {
+    int dir = (startDir + t) % 4;
             int nx = npcX[i] + DX[dir];
             int ny = npcY[i] + DY[dir];
 
