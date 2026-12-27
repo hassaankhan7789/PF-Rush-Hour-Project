@@ -1596,6 +1596,9 @@ int findAdjacentPassenger(int x, int y) {
     return -1;
 }
 
+int findStepToTile(int tx, int ty, int avoidCars,
+                   int &sdx, int &sdy);
+
 void pickupOrDrop() {
     if (carrying) {
         if (taxiX == destX && taxiY == destY) {
@@ -1625,6 +1628,16 @@ for (int t = 0; t < GRID * GRID; t++) {
 
     if (!isTileFree(rx, ry)) continue;
     if (carAt(rx, ry, -1) >= 0) continue;
+
+    // Added by Muhammad Hassaan - 260201040
+// Ensures the destination is reachable after pickup
+int dx = 0, dy = 0;
+
+passActive[p] = 0;
+bool reachable = findStepToTile(rx, ry, 0, dx, dy);
+passActive[p] = 1;
+
+if (!reachable) continue;
 
     pickX = passX[p];
     pickY = passY[p];
@@ -2070,35 +2083,42 @@ int findStepToTile(int tx, int ty, int avoidCars, int &sdx, int &sdy) {
     return 1;
 }
 
+// Added by Muhammad Hassaan - 260201040
+// automatic driving
 void autoDriveStep() {
     int now = glutGet(GLUT_ELAPSED_TIME);
-    if (now - lastMove < moveDelay()) return;
+
+    if (now - lastMove < moveDelay())
+        return;
+
     lastMove = now;
 
+    int dx = 0, dy = 0;
+
     if (carrying) {
-        if (taxiX == destX && taxiY == destY) { pickupOrDrop(); return; }
-        int dx = 0, dy = 0;
-        if (findStepToTile(destX, destY, 1, dx, dy) ||
-            findStepToTile(destX, destY, 0, dx, dy)) {
-            movePlayer(dx, dy);
+        if (taxiX == destX && taxiY == destY) {
+            pickupOrDrop();
             return;
         }
-    } else {
-        if (findAdjacentPassenger(taxiX, taxiY) >= 0) { pickupOrDrop(); return; }
-        int dx = 0, dy = 0;
-        if (findStep(0, 1, dx, dy) || findStep(0, 0, dx, dy)) {
-            movePlayer(dx, dy);
+
+        if (!findStepToTile(destX, destY, 0, dx, dy)) {
+            setMsg("Auto: No available route");
             return;
         }
+    }
+    else {
+        if (findAdjacentPassenger(taxiX, taxiY) >= 0) {
+            pickupOrDrop();
+            return;
+        }
+
+        if (!findStep(0, 0, dx, dy))
+            return;
     }
 
-    for (int d = 0; d < 4; d++) {
-        int nx = taxiX + DX[d], ny = taxiY + DY[d];
-        if (isInside(nx, ny) && board[ny][nx] == 0 &&
-            obstacleAt(nx, ny) < 0 && passengerAt(nx, ny) < 0 &&
-            carAt(nx, ny, -1) < 0) {
-            movePlayer(DX[d], DY[d]);
-            return;
-        }
-    }
+    // Wait if traffic is blocking the next tile
+    if (carAt(taxiX + dx, taxiY + dy, -1) >= 0)
+        return;
+
+    movePlayer(dx, dy);
 }
